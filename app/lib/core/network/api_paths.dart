@@ -7,6 +7,12 @@ abstract final class ApiPaths {
   static const universities = '/api/universities';
   static const subjects = '/api/subjects';
   static const tutors = '/api/tutors';
+  static const myTutorProfile = '$tutors/me/profile';
+  static const myTutorSubjects = '$tutors/me/subjects';
+  static const myTutorAvailabilities = '$tutors/me/availabilities';
+  static const myTutorExceptions = '$tutors/me/exceptions';
+  static const publishMyTutorProfile = '$tutors/me/publish';
+  static const unpublishMyTutorProfile = '$tutors/me/unpublish';
 
   static String tutorProfile(String id) => '$tutors/$id';
 }

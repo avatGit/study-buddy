@@ -13,6 +13,11 @@ import '../../../features/tutor_search/domain/tutor_search_repository.dart';
 import '../../../features/tutor_search/presentation/tutor_profile_page.dart';
 import '../../../features/tutor_search/presentation/tutor_search_cubit.dart';
 import '../../../features/tutor_search/presentation/tutor_search_page.dart';
+import '../../../features/tutor_profile/data/mock_tutor_profile_repository.dart';
+import '../../../features/tutor_profile/domain/tutor_profile_repository.dart';
+import '../../../features/tutor_profile/presentation/tutor_profile_cubit.dart'
+    as editor;
+import '../../../features/tutor_profile/presentation/tutor_profile_page.dart';
 import '../../../shared/widgets/app_states.dart';
 
 String? authRedirect(AuthState auth, String location) {
@@ -41,9 +46,12 @@ GoRouter createAppRouter(
   AuthCubit cubit, {
   AuthRouterRefresh? refreshListenable,
   TutorSearchRepository? tutorSearchRepository,
+  TutorProfileRepository? tutorProfileRepository,
 }) {
   final refresh = refreshListenable ?? AuthRouterRefresh(cubit);
   final tutorRepository = tutorSearchRepository ?? MockTutorSearchRepository();
+  final profileRepository =
+      tutorProfileRepository ?? MockTutorProfileRepository();
   return GoRouter(
     initialLocation: '/',
     refreshListenable: refresh,
@@ -97,7 +105,12 @@ GoRouter createAppRouter(
             routes: [
               GoRoute(
                 path: '/profile',
-                builder: (context, state) => const ProfilePlaceholder(),
+                builder: (context, state) => BlocProvider(
+                  create: (_) => editor.TutorProfileCubit(profileRepository),
+                  child: TutorProfileEditorPage(
+                    displayName: cubit.state.user?.fullName ?? 'Mon profil',
+                  ),
+                ),
               ),
             ],
           ),
