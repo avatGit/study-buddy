@@ -81,6 +81,16 @@ npm test
 
 Tests use an in-memory MongoDB replica set. The API also uses transactions for tutor availability/profile operations, so a standalone MongoDB server is insufficient; use the local replica set above or a transaction-capable Atlas deployment.
 
+## Render staging deployment
+
+The root `render.yaml` describes a native Node web service rooted at `api/`, pinned to Node.js 24, with the production build/start commands and `/health` liveness check. It follows the `dev` branch and has automatic deployment disabled. After this PR is reviewed and merged, create/sync the service from the Blueprint, choose its region, and deploy manually from Render. No Render service has been created or deployed by this change.
+
+Before the first manual deploy, configure a dedicated, transaction-capable staging Atlas cluster/database and database user. Select the Render region when creating the service, then use that service's **Connect → Outbound** IP ranges shown in the Render dashboard to configure the Atlas Network Access list. Allow only those required ranges; never use `0.0.0.0/0`. The Blueprint does not guess or configure an Atlas allowlist because the ranges depend on the selected region and account.
+
+Enter `MONGODB_URI` and a randomly generated `ACCESS_TOKEN_SECRET` of at least 32 characters privately in the Render dashboard when prompted by the Blueprint. Do not put their values in this repository. Render's region defaults to Oregon if none is selected; confirm the intended region before creating the service and match the Atlas allowlist to it. `/health` reports process liveness, not database readiness; the server connects to MongoDB before it starts listening.
+
+Do not run `seed:demo` against the deployed database. The seed remains opt-in, rejects production, and only permits loopback MongoDB targeting the local `studybuddy_demo` database. The Blueprint contains no seed or pre-deploy command.
+
 ## API reference and limitations
 
 The implemented API is documented in [openapi.yaml](./openapi.yaml). Every `/api/subjects` and `/api/tutors` route, including public tutor reads, requires a valid Bearer access token. Public tutor serializers exclude account credentials and internal moderation fields.
