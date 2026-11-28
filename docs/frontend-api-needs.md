@@ -28,6 +28,13 @@ Besoins qui restent hors du contrat actuel :
 
 Décision de l’équipe : aucun parcours de demandes, séances, avis, litiges, notifications ou administration n’est implémenté dans l’application V1. Les routes API correspondantes sont absentes de l’OpenAPI et du runtime. L’interface V1 affiche l’écran partagé « Bientôt disponible » ou un bouton désactivé portant ce libellé; elle ne contient aucun repository, Cubit ou mock pour ces parcours. Le comportement V2 sera défini lorsque les routes API seront disponibles.
 
+## Accueil apprenant
+
+- `GET /api/tutors` applique déjà le périmètre universitaire du compte (même université et profils globaux). Il n’existe pas de filtre permettant de parcourir toutes les universités; l’accueil ne prétend donc pas proposer une recherche interuniversitaire.
+- Les cartes `GET /api/tutors` ne contiennent pas le niveau d’étude; l’accueil affiche « Niveau d’étude : Bientôt disponible » au lieu d’inventer une valeur.
+- La cloche de notifications n’a pas de compteur non lu disponible en V1. Le compteur de la maquette n’est pas affiché et l’entrée notifications mène à l’écran V2.
+- Les prochaines séances n’ont pas de route listant les séances de l’apprenant. Le bloc affiche « Bientôt disponible » jusqu’à la V2.
+
 ## Profil tuteur (#26)
 
 Les routes du profil propriétaire, du catalogue de matières, des disponibilités hebdomadaires, des exceptions datées, de publication et de masquage existent dans OpenAPI et le runtime (`api/src/app.ts`, `api/src/modules/tutors/tutor.routes.ts`). L'application envoie uniquement les champs acceptés par les schémas réels. Les champs/présentations suivants n'ont pas de persistance API et restent des besoins à confirmer avec Dan :

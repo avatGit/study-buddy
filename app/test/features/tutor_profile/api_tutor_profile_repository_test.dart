@@ -9,6 +9,20 @@ import 'package:studybuddy_app/core/storage/token_store.dart';
 import 'package:studybuddy_app/features/tutor_profile/data/api_tutor_profile_repository.dart';
 
 void main() {
+  test('checking profile presence does not create a missing profile', () async {
+    final adapter = _ProfileAdapter(missingProfile: true);
+    final client = ApiClient(
+      tokens: SessionTokens(_MemoryTokenStore()),
+      baseUrl: 'https://studybuddy.test',
+      adapter: adapter,
+    );
+    final repository = ApiTutorProfileRepository(client: client);
+
+    expect(await repository.existingProfile(), isNull);
+    expect(adapter.calls.map((call) => call.method), ['GET']);
+    client.close();
+  });
+
   test('sends documented tutor setup request paths and bodies', () async {
     final adapter = _ProfileAdapter();
     final client = ApiClient(
@@ -106,6 +120,9 @@ class _MemoryTokenStore implements TokenStore {
 }
 
 class _ProfileAdapter implements HttpClientAdapter {
+  _ProfileAdapter({this.missingProfile = false});
+
+  final bool missingProfile;
   final calls = <_Call>[];
   @override
   Future<ResponseBody> fetch(
@@ -121,6 +138,23 @@ class _ProfileAdapter implements HttpClientAdapter {
           );
     final body = bytes.isEmpty ? null : jsonDecode(utf8.decode(bytes));
     calls.add(_Call(options.method, options.path, body));
+    if (missingProfile &&
+        options.path == '/api/tutors/me/profile' &&
+        options.method == 'GET') {
+      return ResponseBody.fromString(
+        jsonEncode({
+          'error': {
+            'code': 'NOT_FOUND',
+            'message': 'Tutor profile was not found.',
+            'status': 404,
+          },
+        }),
+        404,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
     final response = switch (options.path) {
       '/api/subjects' => {
         'items': [

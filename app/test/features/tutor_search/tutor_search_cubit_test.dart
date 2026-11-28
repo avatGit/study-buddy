@@ -19,6 +19,17 @@ void main() {
       await cubit.close();
     });
 
+    test('loads an initial subject filter from home navigation', () async {
+      final repository = _FakeTutorRepository();
+      final cubit = TutorSearchCubit(repository);
+
+      await cubit.load(initialSubjectId: 'subject-1');
+
+      expect(cubit.state.filters.subjectId, 'subject-1');
+      expect(repository.searchCalls.single.filters.subjectId, 'subject-1');
+      await cubit.close();
+    });
+
     test(
       'applies supported filters and replaces the current results',
       () async {

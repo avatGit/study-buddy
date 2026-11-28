@@ -6,10 +6,13 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_states.dart';
 import '../domain/tutor.dart';
+import 'tutor_card_tile.dart';
 import 'tutor_search_cubit.dart';
 
 class TutorSearchPage extends StatefulWidget {
-  const TutorSearchPage({super.key});
+  const TutorSearchPage({this.initialSubjectId, super.key});
+
+  final String? initialSubjectId;
 
   @override
   State<TutorSearchPage> createState() => _TutorSearchPageState();
@@ -19,7 +22,9 @@ class _TutorSearchPageState extends State<TutorSearchPage> {
   @override
   void initState() {
     super.initState();
-    context.read<TutorSearchCubit>().load();
+    context.read<TutorSearchCubit>().load(
+      initialSubjectId: widget.initialSubjectId,
+    );
   }
 
   @override
@@ -122,7 +127,7 @@ class _TutorSearchPageState extends State<TutorSearchPage> {
             ...state.tutors.map(
               (tutor) => Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.md),
-                child: _TutorCard(
+                child: TutorCardTile(
                   tutor: tutor,
                   universities: state.universities,
                   onTap: () => context.push('/search/tutors/${tutor.id}'),
@@ -259,80 +264,6 @@ class _TutorSearchPageState extends State<TutorSearchPage> {
   }
 }
 
-class _TutorCard extends StatelessWidget {
-  const _TutorCard({
-    required this.tutor,
-    required this.universities,
-    required this.onTap,
-  });
-
-  final TutorCard tutor;
-  final List<UniversityOption> universities;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadii.lg),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    tutor.displayName,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                if (tutor.averageRating != null)
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.star,
-                        size: 18,
-                        color: Theme.of(context).colorScheme.tertiary,
-                      ),
-                      Text(
-                        '${tutor.averageRating!.toStringAsFixed(1)} (${tutor.reviewCount ?? 0})',
-                        style: Theme.of(context).textTheme.labelLarge,
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              _universityLabel(tutor.universityId, universities),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.xs,
-              children: tutor.subjects
-                  .map((subject) => Chip(label: Text(subject.name)))
-                  .toList(growable: false),
-            ),
-            const Divider(),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: onTap,
-                icon: const Icon(Icons.arrow_forward),
-                label: const Text('Voir le profil'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
 String _dayName(int day) => const [
   'Dimanche',
   'Lundi',
@@ -342,11 +273,3 @@ String _dayName(int day) => const [
   'Vendredi',
   'Samedi',
 ][day];
-
-String _universityLabel(String? id, List<UniversityOption> universities) {
-  if (id == null) return 'Profil ouvert à tous les établissements';
-  final university = universities.where((item) => item.id == id).firstOrNull;
-  return university == null
-      ? 'Université associée · nom indisponible'
-      : '${university.name} · affiliation déclarée, non vérifiée';
-}

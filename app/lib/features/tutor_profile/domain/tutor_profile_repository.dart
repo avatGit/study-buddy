@@ -72,6 +72,7 @@ class AvailabilityException {
 }
 
 abstract interface class TutorProfileRepository {
+  Future<OwnedTutorProfile?> existingProfile();
   Future<OwnedTutorProfile> myProfile({required String displayName});
   Future<List<SubjectOption>> subjects();
   Future<List<WeeklyAvailability>> availabilities();
