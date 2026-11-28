@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studybuddy_app/core/errors/app_failure.dart';
 import 'package:studybuddy_app/features/home/presentation/home_cubit.dart';
@@ -6,6 +8,25 @@ import 'package:studybuddy_app/features/tutor_search/domain/tutor.dart';
 import 'package:studybuddy_app/features/tutor_search/domain/tutor_search_repository.dart';
 
 void main() {
+  test(
+    'keeps each requested home block loading until its response arrives',
+    () async {
+      final repository = _PendingHomeSearchRepository();
+      final cubit = _home(repository);
+
+      final loadingSubjects = cubit.loadSubjects();
+      expect(cubit.state.subjects.loading, isTrue);
+      expect(cubit.state.tutors.loading, isTrue);
+
+      repository.subjectsCompleter.complete(const []);
+      await loadingSubjects;
+      expect(cubit.state.subjects.loaded, isTrue);
+      expect(cubit.state.tutors.loading, isTrue);
+
+      await cubit.close();
+    },
+  );
+
   test('loads home resources independently', () async {
     final repository = _HomeSearchRepository(failSubjects: true);
     final cubit = _home(repository);
@@ -50,6 +71,13 @@ void main() {
     expect(cubit.state.universities.data?.single.name, 'Université de test');
     await cubit.close();
   });
+}
+
+class _PendingHomeSearchRepository extends _HomeSearchRepository {
+  final subjectsCompleter = Completer<List<SubjectOption>>();
+
+  @override
+  Future<List<SubjectOption>> subjects() => subjectsCompleter.future;
 }
 
 HomeCubit _home(_HomeSearchRepository repository, {String? universityId}) =>
