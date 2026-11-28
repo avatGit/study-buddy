@@ -23,3 +23,12 @@ Besoins qui restent hors du contrat actuel :
 - Le profil public renvoie les disponibilités récurrentes, mais ni les exceptions datées ni `averageRating` / `reviewCount`; les exceptions ne sont donc pas présentées comme des indisponibilités confirmées. Les agrégats apparaissent sur la carte de recherche uniquement lorsqu’ils y sont fournis.
 - Aucun endpoint public ne liste les avis détaillés. Le profil signale leur indisponibilité plutôt que d’afficher des données inventées.
 - `POST /api/session-requests` n’existe pas encore dans OpenAPI/runtime. L’action « Demander une séance » reste désactivée jusqu’à livraison de cette API (#25/backend #14).
+
+## Profil tuteur (#26)
+
+Les routes du profil propriétaire, du catalogue de matières, des disponibilités hebdomadaires, des exceptions datées, de publication et de masquage existent dans OpenAPI et le runtime (`api/src/app.ts`, `api/src/modules/tutors/tutor.routes.ts`). L'application envoie uniquement les champs acceptés par les schémas réels. Les champs/présentations suivants n'ont pas de persistance API et restent des besoins à confirmer avec Dan :
+
+- Le champ « niveau d’étude » des maquettes n’existe ni dans `TutorProfile` ni dans le corps de `PUT /api/tutors/me/profile`. L’interface permet de choisir une valeur temporaire mais précise qu’elle n’est pas enregistrée; aucun mode ne prétend la persister.
+- Les maquettes affichent une période de validité `validFrom`/`validUntil` pour un créneau récurrent. `POST/PATCH /api/tutors/me/availabilities` ne reçoit que `dayOfWeek`, `startTime`, `endTime`, `timeZone`. La version frontend conserve donc des créneaux hebdomadaires sans période.
+- Les maquettes proposent un motif pour une exception. Le contrat `POST/PATCH /api/tutors/me/exceptions` ne prévoit pas de champ `reason`. La version frontend n’enregistre que date, type, fuseau horaire et éventuellement les heures.
+- L’API permet de lire le statut `SUSPENDED`, mais aucune route d’administration de suspension/rétablissement n’est fournie; le frontend affiche la suspension et ne propose pas de publication.
