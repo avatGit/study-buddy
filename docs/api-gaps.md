@@ -22,3 +22,16 @@ This issue-specific note records only gaps affecting Flutter issue #26. The rout
 | Owner has no route to view/manage administrative suspension details or request reinstatement. Existing profile GET returns status, but no admin action routes are defined in this issue’s contract. | Keep the suspended state informational and owner actions disabled; decide administrative workflow separately. | **EXISTS but incomplete** |
 
 No fields or routes above the “Missing” table are sent by the Flutter API implementation. These proposals require Dan/team confirmation before being treated as API behavior.
+
+## V2 decision: requests, sessions, reviews, disputes, notifications and administration
+
+The team deferred Flutter issue #25 to **V2** because its API routes are not present in `api/openapi.yaml` or the runtime mounted by `api/src/app.ts`. No request, session, review, dispute, in-app notification or administration workflow is implemented in the V1 Flutter app. The app uses a shared “Bientôt disponible” screen or disabled buttons only; it defines no repositories, Cubits or mock data for these journeys. Method, request/response bodies and business errors are intentionally unspecified until the V2 API contract exists.
+
+| Area | State in OpenAPI | State in API runtime | V1 frontend |
+|---|---|---|---|
+| Requests and counter-proposals | ABSENT | ABSENT | V2 |
+| Sessions, cancellation and outcomes | ABSENT | ABSENT | V2 |
+| Reviews and review listing | ABSENT | ABSENT | V2 |
+| Disputes and administrative resolution | ABSENT | ABSENT | V2 |
+| In-app notification inbox and read state | ABSENT | ABSENT | V2 |
+| Administration screens/actions | ABSENT | ABSENT | V2 |
