@@ -460,7 +460,14 @@ class _ErrorBanner extends StatelessWidget {
       children: [
         const Icon(Icons.error_outline, color: AppColors.onErrorContainer),
         const SizedBox(width: AppSpacing.sm),
-        Expanded(child: Text(failure.message, style: AppTypography.bodyMedium)),
+        Expanded(
+          child: Text(
+            failure.message,
+            style: AppTypography.bodyMedium.copyWith(
+              color: AppColors.onErrorContainer,
+            ),
+          ),
+        ),
       ],
     ),
   );

@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../shared/widgets/coming_soon_view.dart';
 
 class MainShell extends StatelessWidget {
   const MainShell({required this.navigationShell, super.key});
@@ -28,32 +29,45 @@ class MainShell extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('StudyBuddy'),
-      actions: [
-        IconButton(
-          tooltip: 'Notifications',
-          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Les notifications arrivent bientôt.'),
-            ),
+  Widget build(BuildContext context) {
+    final location = GoRouterState.of(context).matchedLocation;
+    final profileOpen = location.startsWith('/search/tutors/');
+    final title = switch (navigationShell.currentIndex) {
+      1 => profileOpen ? 'Profil du tuteur' : 'Rechercher un tuteur',
+      2 => 'Mes séances',
+      3 => 'Profil',
+      _ => 'StudyBuddy',
+    };
+    return Scaffold(
+      appBar: AppBar(
+        leading: profileOpen
+            ? IconButton(
+                tooltip: 'Retour à la recherche',
+                onPressed: context.pop,
+                icon: const Icon(Icons.arrow_back),
+              )
+            : null,
+        title: Text(title),
+        actions: [
+          IconButton(
+            tooltip: 'Notifications',
+            onPressed: () => context.push('/v2/notifications'),
+            icon: const Icon(Icons.notifications_none),
           ),
-          icon: const Icon(Icons.notifications_none),
-        ),
-        const SizedBox(width: AppSpacing.xs),
-      ],
-    ),
-    body: navigationShell,
-    bottomNavigationBar: NavigationBar(
-      selectedIndex: navigationShell.currentIndex,
-      destinations: _destinations,
-      onDestinationSelected: (index) => navigationShell.goBranch(
-        index,
-        initialLocation: index == navigationShell.currentIndex,
+          const SizedBox(width: AppSpacing.xs),
+        ],
       ),
-    ),
-  );
+      body: navigationShell,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: navigationShell.currentIndex,
+        destinations: _destinations,
+        onDestinationSelected: (index) => navigationShell.goBranch(
+          index,
+          initialLocation: index == navigationShell.currentIndex,
+        ),
+      ),
+    );
+  }
 }
 
 class HomePlaceholder extends StatelessWidget {
@@ -66,33 +80,14 @@ class HomePlaceholder extends StatelessWidget {
   );
 }
 
-class SearchPlaceholder extends StatelessWidget {
-  const SearchPlaceholder({super.key});
-
-  @override
-  Widget build(BuildContext context) => const _PlaceholderPage(
-    title: 'Rechercher un tuteur',
-    message: 'La recherche de tuteurs sera bientôt disponible.',
-  );
-}
-
 class SessionsPlaceholder extends StatelessWidget {
   const SessionsPlaceholder({super.key});
 
   @override
-  Widget build(BuildContext context) => const _PlaceholderPage(
-    title: 'Mes séances',
-    message: 'Tes demandes et séances apparaîtront ici.',
-  );
-}
-
-class ProfilePlaceholder extends StatelessWidget {
-  const ProfilePlaceholder({super.key});
-
-  @override
-  Widget build(BuildContext context) => const _PlaceholderPage(
-    title: 'Profil',
-    message: 'Les informations de ton compte apparaîtront ici.',
+  Widget build(BuildContext context) => ComingSoonView(
+    icon: Icons.event_note_outlined,
+    message: 'Les demandes, séances et litiges arrivent en V2.',
+    onBack: () => context.go('/home'),
   );
 }
 

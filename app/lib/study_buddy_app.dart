@@ -2,15 +2,29 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/network/api_client.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/data/auth_repository_provider.dart';
 import 'features/auth/presentation/auth_cubit.dart';
+import 'features/tutor_search/data/api_tutor_search_repository.dart';
+import 'features/tutor_search/data/mock_tutor_search_repository.dart';
+import 'features/tutor_search/domain/tutor_search_repository.dart';
+import 'features/tutor_profile/data/api_tutor_profile_repository.dart';
+import 'features/tutor_profile/data/mock_tutor_profile_repository.dart';
+import 'features/tutor_profile/domain/tutor_profile_repository.dart';
 
 class StudyBuddyApp extends StatefulWidget {
-  const StudyBuddyApp({super.key, this.dependencies});
+  const StudyBuddyApp({
+    super.key,
+    this.dependencies,
+    this.tutorSearchRepository,
+    this.tutorProfileRepository,
+  });
 
   final AuthDependencies? dependencies;
+  final TutorSearchRepository? tutorSearchRepository;
+  final TutorProfileRepository? tutorProfileRepository;
 
   @override
   State<StudyBuddyApp> createState() => _StudyBuddyAppState();
@@ -18,6 +32,8 @@ class StudyBuddyApp extends StatefulWidget {
 
 class _StudyBuddyAppState extends State<StudyBuddyApp> {
   late final AuthCubit _authCubit;
+  late final TutorSearchRepository _tutorSearchRepository;
+  late final TutorProfileRepository _tutorProfileRepository;
   late final AuthRouterRefresh _routerRefresh;
   late final GoRouter _router;
 
@@ -25,9 +41,32 @@ class _StudyBuddyAppState extends State<StudyBuddyApp> {
   void initState() {
     super.initState();
     final dependencies = widget.dependencies ?? AuthDependencies.create();
+    if (widget.tutorSearchRepository case final repository?) {
+      _tutorSearchRepository = repository;
+    } else if (dependencies.tokens case final tokens?) {
+      _tutorSearchRepository = ApiTutorSearchRepository(
+        client: ApiClient(tokens: tokens),
+      );
+    } else {
+      _tutorSearchRepository = MockTutorSearchRepository();
+    }
+    if (widget.tutorProfileRepository case final repository?) {
+      _tutorProfileRepository = repository;
+    } else if (dependencies.tokens case final tokens?) {
+      _tutorProfileRepository = ApiTutorProfileRepository(
+        client: ApiClient(tokens: tokens),
+      );
+    } else {
+      _tutorProfileRepository = MockTutorProfileRepository();
+    }
     _authCubit = AuthCubit(dependencies.repository);
     _routerRefresh = AuthRouterRefresh(_authCubit);
-    _router = createAppRouter(_authCubit, refreshListenable: _routerRefresh);
+    _router = createAppRouter(
+      _authCubit,
+      refreshListenable: _routerRefresh,
+      tutorSearchRepository: _tutorSearchRepository,
+      tutorProfileRepository: _tutorProfileRepository,
+    );
     _authCubit.restoreSession();
   }
 
@@ -45,6 +84,7 @@ class _StudyBuddyAppState extends State<StudyBuddyApp> {
     child: MaterialApp.router(
       title: 'StudyBuddy',
       theme: AppTheme.light,
+      themeMode: ThemeMode.light,
       routerConfig: _router,
     ),
   );
