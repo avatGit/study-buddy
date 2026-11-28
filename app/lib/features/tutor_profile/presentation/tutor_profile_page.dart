@@ -1,0 +1,638 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/theme/app_spacing.dart';
+import '../../../shared/widgets/app_states.dart';
+import '../../tutor_search/domain/tutor.dart';
+import '../../tutor_search/presentation/tutor_profile_page.dart'
+    show TutorProfileContent;
+import '../domain/tutor_profile_repository.dart';
+import 'tutor_profile_cubit.dart';
+
+class TutorProfileEditorPage extends StatefulWidget {
+  const TutorProfileEditorPage({required this.displayName, super.key});
+  final String displayName;
+  @override
+  State<TutorProfileEditorPage> createState() => _TutorProfileEditorPageState();
+}
+
+class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
+  final _name = TextEditingController();
+  final _bio = TextEditingController();
+  final _start = TextEditingController(text: '09:00');
+  final _end = TextEditingController(text: '11:00');
+  final _date = TextEditingController();
+  final _exceptionStart = TextEditingController(text: '09:00');
+  final _exceptionEnd = TextEditingController(text: '10:00');
+  int _day = 1;
+  String _studyLevel = 'Licence';
+  bool _blockDay = true;
+  bool _initialized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<TutorProfileCubit>().load(displayName: widget.displayName);
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _bio.dispose();
+    _start.dispose();
+    _end.dispose();
+    _date.dispose();
+    _exceptionStart.dispose();
+    _exceptionEnd.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(
+    BuildContext context,
+  ) => BlocConsumer<TutorProfileCubit, TutorEditorState>(
+    listener: (context, state) {
+      final profile = state.profile;
+      if (profile != null && !_initialized) {
+        _initialized = true;
+        _name.text = profile.displayName;
+        _bio.text = profile.bio;
+      }
+      if (state.success != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(state.success!)));
+      }
+    },
+    builder: (context, state) {
+      if (state.loading) {
+        return const LoadingView(label: 'Chargement de ton espace tuteur…');
+      }
+      if (state.failure != null && state.profile == null) {
+        return ErrorView(
+          message: state.failure!.message,
+          onRetry: () => context.read<TutorProfileCubit>().load(
+            displayName: widget.displayName,
+          ),
+        );
+      }
+      final profile = state.profile;
+      if (profile == null) {
+        return const EmptyView(message: 'Ton profil tuteur est indisponible.');
+      }
+      final cubit = context.read<TutorProfileCubit>();
+      final isSuspended = profile.status == TutorProfileStatus.suspended;
+      final missing = [
+        if (profile.bio.trim().isEmpty) 'Une biographie',
+        if (profile.subjectIds.isEmpty) 'Au moins une matière',
+        if (state.slots.isEmpty) 'Au moins une disponibilité hebdomadaire',
+      ];
+      return ListView(
+        padding: const EdgeInsets.all(AppSpacing.pageMargin),
+        children: [
+          Text(
+            'Mon espace tuteur',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Tu restes aussi apprenant sur StudyBuddy.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Row(
+                children: [
+                  Icon(
+                    isSuspended
+                        ? Icons.pause_circle_outline
+                        : profile.status == TutorProfileStatus.active
+                        ? Icons.public
+                        : Icons.edit_note,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      isSuspended
+                          ? 'Profil suspendu par l’administration'
+                          : profile.status == TutorProfileStatus.active
+                          ? 'Profil publié'
+                          : 'Profil en brouillon',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (profile.status == TutorProfileStatus.active)
+            const Padding(
+              padding: EdgeInsets.only(top: AppSpacing.sm),
+              child: Text(
+                'Une modification du profil ou des disponibilités le masque en brouillon. Tu pourras le prévisualiser puis le republier.',
+              ),
+            ),
+          if (isSuspended)
+            const Padding(
+              padding: EdgeInsets.only(top: AppSpacing.sm),
+              child: Text(
+                'Ton profil est masqué. Tu ne peux pas le publier pendant sa suspension.',
+              ),
+            ),
+          if (!isSuspended) ...[
+            const SizedBox(height: AppSpacing.lg),
+            Text('Ton profil', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: AppSpacing.sm),
+            TextFormField(
+              controller: _name,
+              maxLength: 120,
+              decoration: const InputDecoration(
+                labelText: 'Nom affiché',
+                helperText: '1 à 120 caractères',
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextFormField(
+              controller: _bio,
+              minLines: 4,
+              maxLines: 8,
+              maxLength: 5000,
+              decoration: const InputDecoration(
+                labelText: 'Biographie',
+                hintText:
+                    'Présente ton approche et les matières que tu peux enseigner.',
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            DropdownButtonFormField<String>(
+              initialValue: _studyLevel,
+              items: const ['Licence', 'Master', 'Doctorat']
+                  .map(
+                    (value) =>
+                        DropdownMenuItem(value: value, child: Text(value)),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) setState(() => _studyLevel = value);
+              },
+              decoration: const InputDecoration(labelText: 'Niveau d’étude'),
+            ),
+            Text(
+              'Cette sélection est temporaire : le contrat API ne prévoit pas ce champ.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            OutlinedButton(
+              onPressed: state.saving
+                  ? null
+                  : () => cubit.saveProfile(
+                      displayName: _name.text,
+                      bio: _bio.text,
+                    ),
+              child: const Text('Enregistrer mon profil'),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text('Matières', style: Theme.of(context).textTheme.titleLarge),
+            if (state.subjects.isEmpty)
+              const EmptyView(
+                message: 'Aucune matière disponible pour le moment.',
+              )
+            else
+              Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: state.subjects
+                    .map(
+                      (subject) => FilterChip(
+                        label: Text(subject.name),
+                        selected: profile.subjectIds.contains(subject.id),
+                        onSelected: state.saving
+                            ? null
+                            : (selected) {
+                                final ids = [...profile.subjectIds];
+                                selected
+                                    ? ids.add(subject.id)
+                                    : ids.remove(subject.id);
+                                cubit.saveSubjects(ids);
+                              },
+                      ),
+                    )
+                    .toList(),
+              ),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              'Disponibilités hebdomadaires',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const Text('Fuseau : Africa/Ouagadougou'),
+            ...state.slots.map(
+              (slot) => Card(
+                child: ListTile(
+                  title: Text(
+                    '${_dayName(slot.dayOfWeek)} · ${slot.startTime}–${slot.endTime}',
+                  ),
+                  subtitle: Text(slot.timeZone),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Modifier',
+                        onPressed: state.saving ? null : () => _editSlot(slot),
+                        icon: const Icon(Icons.edit_outlined),
+                      ),
+                      IconButton(
+                        tooltip: 'Supprimer',
+                        onPressed: state.saving
+                            ? null
+                            : () => cubit.deleteAvailability(slot.id),
+                        icon: const Icon(Icons.delete_outline),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (state.slots.isEmpty)
+              const EmptyView(
+                message: 'Ajoute au moins un créneau hebdomadaire.',
+              ),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<int>(
+                    initialValue: _day,
+                    decoration: const InputDecoration(labelText: 'Jour'),
+                    items: List.generate(
+                      7,
+                      (index) => DropdownMenuItem(
+                        value: index,
+                        child: Text(_dayName(index)),
+                      ),
+                    ).toList(),
+                    onChanged: (value) {
+                      if (value != null) setState(() => _day = value);
+                    },
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: TextField(
+                    controller: _start,
+                    decoration: const InputDecoration(
+                      labelText: 'Début',
+                      hintText: '09:00',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: TextField(
+                    controller: _end,
+                    decoration: const InputDecoration(
+                      labelText: 'Fin',
+                      hintText: '11:00',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            OutlinedButton.icon(
+              onPressed: state.saving
+                  ? null
+                  : () => cubit.addAvailability(
+                      dayOfWeek: _day,
+                      startTime: _start.text,
+                      endTime: _end.text,
+                      timeZone: 'Africa/Ouagadougou',
+                    ),
+              icon: const Icon(Icons.add),
+              label: const Text('Ajouter un créneau'),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              'Exceptions de date',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const Card(
+              child: ListTile(
+                leading: Icon(Icons.inbox_outlined),
+                title: Text('Demandes reçues'),
+                subtitle: Text('Bientôt disponible'),
+              ),
+            ),
+            const Text(
+              'Une exception bloque une partie de tes disponibilités. Elle ne crée jamais de créneau.',
+            ),
+            ...state.exceptions.map(
+              (item) => Card(
+                child: ListTile(
+                  title: Text(
+                    '${item.date} · ${item.kind == 'BLOCK_DAY' ? 'Journée entière' : '${item.startTime}–${item.endTime}'}',
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Modifier',
+                        onPressed: state.saving
+                            ? null
+                            : () => _editException(item),
+                        icon: const Icon(Icons.edit_outlined),
+                      ),
+                      IconButton(
+                        onPressed: state.saving
+                            ? null
+                            : () => cubit.deleteException(item.id),
+                        icon: const Icon(Icons.delete_outline),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            TextField(
+              controller: _date,
+              keyboardType: TextInputType.datetime,
+              decoration: const InputDecoration(
+                labelText: 'Date',
+                hintText: 'AAAA-MM-JJ',
+              ),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Bloquer toute la journée'),
+              value: _blockDay,
+              onChanged: (value) => setState(() => _blockDay = value),
+            ),
+            if (!_blockDay)
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _exceptionStart,
+                      decoration: const InputDecoration(labelText: 'Début'),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: TextField(
+                      controller: _exceptionEnd,
+                      decoration: const InputDecoration(labelText: 'Fin'),
+                    ),
+                  ),
+                ],
+              ),
+            OutlinedButton.icon(
+              onPressed: state.saving
+                  ? null
+                  : () => cubit.addException(
+                      date: _date.text,
+                      kind: _blockDay ? 'BLOCK_DAY' : 'BLOCK_TIME',
+                      timeZone: 'Africa/Ouagadougou',
+                      startTime: _blockDay ? null : _exceptionStart.text,
+                      endTime: _blockDay ? null : _exceptionEnd.text,
+                    ),
+              icon: const Icon(Icons.event_busy),
+              label: const Text('Ajouter une exception'),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              'Aperçu du profil public',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            OutlinedButton.icon(
+              onPressed: () => _showPreview(profile, state),
+              icon: const Icon(Icons.visibility_outlined),
+              label: const Text('Prévisualiser mon profil'),
+            ),
+            if (missing.isNotEmpty)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Pour publier, il manque :'),
+                      ...missing.map((item) => Text('• $item')),
+                    ],
+                  ),
+                ),
+              ),
+            if (state.failure != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                child: Text(
+                  state.failure!.message,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            if (state.failure?.fieldErrors.isNotEmpty ?? false)
+              ...state.failure!.fieldErrors.entries.map(
+                (entry) => Text(
+                  '${_fieldLabel(entry.key)} : ${entry.value}',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            if (profile.status == TutorProfileStatus.active)
+              OutlinedButton(
+                onPressed: state.saving ? null : cubit.unpublish,
+                child: const Text('Masquer mon profil'),
+              )
+            else
+              FilledButton(
+                onPressed: state.saving || missing.isNotEmpty
+                    ? null
+                    : cubit.publish,
+                child: state.saving
+                    ? const CircularProgressIndicator()
+                    : const Text('Publier mon profil'),
+              ),
+          ],
+        ],
+      );
+    },
+  );
+
+  TutorProfile _previewProfile(
+    OwnedTutorProfile profile,
+    TutorEditorState state,
+  ) => TutorProfile(
+    id: profile.id,
+    displayName: profile.displayName,
+    bio: profile.bio,
+    universityId: profile.universityId,
+    subjects: state.subjects
+        .where((item) => profile.subjectIds.contains(item.id))
+        .map(
+          (item) => TutorSubject(id: item.id, name: item.name, code: item.code),
+        )
+        .toList(),
+    availabilities: state.slots
+        .map(
+          (item) => TutorAvailability(
+            id: item.id,
+            dayOfWeek: item.dayOfWeek,
+            startTime: item.startTime,
+            endTime: item.endTime,
+            timeZone: item.timeZone,
+          ),
+        )
+        .toList(),
+  );
+
+  Future<void> _showPreview(
+    OwnedTutorProfile profile,
+    TutorEditorState state,
+  ) => showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Aperçu du profil public'),
+      content: SizedBox(
+        width: 480,
+        height: 520,
+        child: TutorProfileContent(
+          tutor: _previewProfile(profile, state),
+          universities: const [],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Fermer'),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _editSlot(WeeklyAvailability slot) async {
+    final start = TextEditingController(text: slot.startTime);
+    final end = TextEditingController(text: slot.endTime);
+    final values = await showDialog<List<String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Modifier le créneau'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: start,
+              decoration: const InputDecoration(
+                labelText: 'Début',
+                hintText: 'HH:mm',
+              ),
+            ),
+            TextField(
+              controller: end,
+              decoration: const InputDecoration(
+                labelText: 'Fin',
+                hintText: 'HH:mm',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, [start.text, end.text]),
+            child: const Text('Enregistrer'),
+          ),
+        ],
+      ),
+    );
+    start.dispose();
+    end.dispose();
+    if (values != null && mounted) {
+      await context.read<TutorProfileCubit>().updateAvailability(
+        slot.id,
+        startTime: values[0],
+        endTime: values[1],
+      );
+    }
+  }
+
+  Future<void> _editException(AvailabilityException exception) async {
+    final date = TextEditingController(text: exception.date);
+    final start = TextEditingController(text: exception.startTime ?? '');
+    final end = TextEditingController(text: exception.endTime ?? '');
+    final values = await showDialog<List<String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Modifier l’exception'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: date,
+              decoration: const InputDecoration(
+                labelText: 'Date',
+                hintText: 'AAAA-MM-JJ',
+              ),
+            ),
+            if (exception.kind == 'BLOCK_TIME') ...[
+              TextField(
+                controller: start,
+                decoration: const InputDecoration(
+                  labelText: 'Début',
+                  hintText: 'HH:mm',
+                ),
+              ),
+              TextField(
+                controller: end,
+                decoration: const InputDecoration(
+                  labelText: 'Fin',
+                  hintText: 'HH:mm',
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, [date.text, start.text, end.text]),
+            child: const Text('Enregistrer'),
+          ),
+        ],
+      ),
+    );
+    date.dispose();
+    start.dispose();
+    end.dispose();
+    if (values != null && mounted) {
+      await context.read<TutorProfileCubit>().updateException(
+        exception.id,
+        date: values[0],
+        startTime: exception.kind == 'BLOCK_TIME' ? values[1] : null,
+        endTime: exception.kind == 'BLOCK_TIME' ? values[2] : null,
+      );
+    }
+  }
+
+  static String _fieldLabel(String path) => switch (path) {
+    'displayName' => 'Nom affiché',
+    'bio' => 'Biographie',
+    'subjectIds' => 'Matières',
+    'availabilities' => 'Disponibilités',
+    'universityId' => 'Université',
+    _ => path,
+  };
+  static String _dayName(int day) => const [
+    'Dimanche',
+    'Lundi',
+    'Mardi',
+    'Mercredi',
+    'Jeudi',
+    'Vendredi',
+    'Samedi',
+  ][day];
+}

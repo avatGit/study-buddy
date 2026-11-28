@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_colors.dart';
+
 class AppButton extends StatelessWidget {
   const AppButton({
     required this.label,
@@ -17,9 +19,12 @@ class AppButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final child = loading
-        ? const SizedBox.square(
+        ? SizedBox.square(
             dimension: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: secondary ? AppColors.primary : AppColors.onPrimary,
+            ),
           )
         : Text(label);
     if (secondary) {
