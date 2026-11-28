@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../shared/widgets/coming_soon_view.dart';
 
 class MainShell extends StatelessWidget {
   const MainShell({required this.navigationShell, super.key});
@@ -50,11 +51,7 @@ class MainShell extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: 'Notifications',
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Les notifications arrivent bientôt.'),
-              ),
-            ),
+            onPressed: () => context.push('/v2/notifications'),
             icon: const Icon(Icons.notifications_none),
           ),
           const SizedBox(width: AppSpacing.xs),
@@ -87,19 +84,10 @@ class SessionsPlaceholder extends StatelessWidget {
   const SessionsPlaceholder({super.key});
 
   @override
-  Widget build(BuildContext context) => const _PlaceholderPage(
-    title: 'Mes séances',
-    message: 'Tes demandes et séances apparaîtront ici.',
-  );
-}
-
-class ProfilePlaceholder extends StatelessWidget {
-  const ProfilePlaceholder({super.key});
-
-  @override
-  Widget build(BuildContext context) => const _PlaceholderPage(
-    title: 'Profil',
-    message: 'Les informations de ton compte apparaîtront ici.',
+  Widget build(BuildContext context) => ComingSoonView(
+    icon: Icons.event_note_outlined,
+    message: 'Les demandes, séances et litiges arrivent en V2.',
+    onBack: () => context.go('/home'),
   );
 }
 

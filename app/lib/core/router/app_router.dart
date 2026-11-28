@@ -19,6 +19,7 @@ import '../../../features/tutor_profile/presentation/tutor_profile_cubit.dart'
     as editor;
 import '../../../features/tutor_profile/presentation/tutor_profile_page.dart';
 import '../../../shared/widgets/app_states.dart';
+import '../../../shared/widgets/coming_soon_view.dart';
 
 String? authRedirect(AuthState auth, String location) {
   if (auth.status == AuthStatus.restoring) return location == '/' ? null : '/';
@@ -63,6 +64,66 @@ GoRouter createAppRouter(
         builder: (context, state) => const Scaffold(body: LoadingView()),
       ),
       GoRoute(path: '/auth', builder: (context, state) => const AuthPage()),
+      GoRoute(
+        path: '/v2/:feature',
+        builder: (context, state) {
+          final feature = state.pathParameters['feature'];
+          final (title, message, icon) = switch (feature) {
+            'notifications' => (
+              'Notifications',
+              'Les notifications StudyBuddy arrivent en V2.',
+              Icons.notifications_none,
+            ),
+            'reviews' => (
+              'Avis',
+              'Les avis seront disponibles en V2.',
+              Icons.star_outline,
+            ),
+            'disputes' => (
+              'Litiges',
+              'Le suivi des litiges sera disponible en V2.',
+              Icons.gavel_outlined,
+            ),
+            'administration' => (
+              'Administration',
+              'L’espace d’administration sera disponible en V2.',
+              Icons.admin_panel_settings_outlined,
+            ),
+            _ => (
+              'Demandes et séances',
+              'Les demandes et séances seront disponibles en V2.',
+              Icons.event_note_outlined,
+            ),
+          };
+          return Scaffold(
+            appBar: AppBar(
+              leading: IconButton(
+                tooltip: 'Retour',
+                onPressed: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/home');
+                  }
+                },
+                icon: const Icon(Icons.arrow_back),
+              ),
+              title: Text(title),
+            ),
+            body: ComingSoonView(
+              icon: icon,
+              message: message,
+              onBack: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/home');
+                }
+              },
+            ),
+          );
+        },
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             MainShell(navigationShell: navigationShell),

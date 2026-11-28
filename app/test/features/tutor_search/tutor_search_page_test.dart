@@ -50,20 +50,16 @@ void main() {
     expect(find.text('Algèbre linéaire'), findsOneWidget);
     expect(find.text('Jeudi'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text(
-        'Les avis détaillés seront disponibles dans une prochaine étape.',
-      ),
+      find.widgetWithText(OutlinedButton, 'Bientôt disponible'),
       250,
     );
     await tester.pumpAndSettle();
     expect(
-      find.text(
-        'Les avis détaillés seront disponibles dans une prochaine étape.',
-      ),
+      find.widgetWithText(OutlinedButton, 'Bientôt disponible'),
       findsOneWidget,
     );
     final requestButton = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Demander une séance'),
+      find.widgetWithText(FilledButton, 'Bientôt disponible'),
     );
     expect(requestButton.onPressed, isNull);
   });
