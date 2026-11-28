@@ -48,10 +48,13 @@ class _TutorProfilePageState extends State<TutorProfilePage> {
                 minimum: const EdgeInsets.all(AppSpacing.pageMargin),
                 child: SizedBox(
                   width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: null,
-                    icon: const Icon(Icons.event_available_outlined),
-                    label: const Text('Demander une séance'),
+                  child: Tooltip(
+                    message: 'Demander une séance',
+                    child: FilledButton.icon(
+                      onPressed: null,
+                      icon: const Icon(Icons.event_available_outlined),
+                      label: const Text('Bientôt disponible'),
+                    ),
                   ),
                 ),
               ),
@@ -165,8 +168,10 @@ class TutorProfileContent extends StatelessWidget {
       const SizedBox(height: AppSpacing.lg),
       Text('Avis récents', style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: AppSpacing.sm),
-      const Text(
-        'Les avis détaillés seront disponibles dans une prochaine étape.',
+      OutlinedButton.icon(
+        onPressed: null,
+        icon: const Icon(Icons.star_outline),
+        label: const Text('Bientôt disponible'),
       ),
     ],
   );
