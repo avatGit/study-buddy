@@ -104,6 +104,14 @@ class MockTutorSearchRepository implements TutorSearchRepository {
   Future<List<SubjectOption>> subjects() async => const [_math, _physicsOption];
 
   @override
+  Future<List<UniversityOption>> universities() async => const [
+    UniversityOption(
+      id: '670000000000000000000001',
+      name: 'Université de démonstration',
+    ),
+  ];
+
+  @override
   Future<TutorProfile> tutorProfile(String id) async =>
       tutorProfileFor(_tutors.firstWhere((tutor) => tutor.id == id).id);
 

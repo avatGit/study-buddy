@@ -8,5 +8,7 @@ abstract interface class TutorSearchRepository {
 
   Future<List<SubjectOption>> subjects();
 
+  Future<List<UniversityOption>> universities();
+
   Future<TutorProfile> tutorProfile(String id);
 }

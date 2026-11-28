@@ -36,11 +36,15 @@ class _TutorProfilePageState extends State<TutorProfilePage> {
                   context.read<TutorProfileCubit>().load(widget.tutorId),
             );
           }
-          return _profile(context, state.profile!);
+          return _profile(context, state.profile!, state.universities);
         },
       );
 
-  Widget _profile(BuildContext context, TutorProfile tutor) => Column(
+  Widget _profile(
+    BuildContext context,
+    TutorProfile tutor,
+    List<UniversityOption> universities,
+  ) => Column(
     children: [
       Expanded(
         child: ListView(
@@ -62,9 +66,7 @@ class _TutorProfilePageState extends State<TutorProfilePage> {
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      tutor.universityId == null
-                          ? 'Profil ouvert à tous les établissements'
-                          : 'Université déclarée · non vérifiée',
+                      _universityLabel(tutor.universityId, universities),
                       textAlign: TextAlign.center,
                     ),
                     if (tutor.averageRating != null) ...[
@@ -190,3 +192,11 @@ String _dayName(int day) => const [
   'Vendredi',
   'Samedi',
 ][day];
+
+String _universityLabel(String? id, List<UniversityOption> universities) {
+  if (id == null) return 'Profil ouvert à tous les établissements';
+  final university = universities.where((item) => item.id == id).firstOrNull;
+  return university == null
+      ? 'Université associée · nom indisponible'
+      : '${university.name} · affiliation déclarée, non vérifiée';
+}

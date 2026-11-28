@@ -77,6 +77,43 @@ class ApiTutorSearchRepository implements TutorSearchRepository {
   }
 
   @override
+  Future<List<UniversityOption>> universities() async {
+    try {
+      final universities = <UniversityOption>[];
+      var page = 1;
+      var total = 0;
+      do {
+        final response = await _client.dio.get<Object?>(
+          ApiPaths.universities,
+          queryParameters: {'page': page, 'limit': 100},
+        );
+        final body = response.data;
+        if (body is! Map || body['items'] is! List || body['total'] is! num) {
+          throw const FormatException('Invalid university list response');
+        }
+        final items = (body['items'] as List)
+            .whereType<Map>()
+            .map((item) {
+              final id = item['id'];
+              final name = item['name'];
+              if (id is! String || name is! String) {
+                throw const FormatException('Invalid university item');
+              }
+              return UniversityOption(id: id, name: name);
+            })
+            .toList(growable: false);
+        universities.addAll(items);
+        total = _integer(body['total']);
+        if (items.isEmpty) break;
+        page++;
+      } while (universities.length < total);
+      return List.unmodifiable(universities);
+    } on DioException catch (error) {
+      throw mapDioFailure(error);
+    }
+  }
+
+  @override
   Future<TutorProfile> tutorProfile(String id) async {
     try {
       final response = await _client.dio.get<Object?>(

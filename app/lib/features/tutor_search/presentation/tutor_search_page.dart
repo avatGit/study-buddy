@@ -124,6 +124,7 @@ class _TutorSearchPageState extends State<TutorSearchPage> {
                 padding: const EdgeInsets.only(top: AppSpacing.md),
                 child: _TutorCard(
                   tutor: tutor,
+                  universities: state.universities,
                   onTap: () => context.push('/search/tutors/${tutor.id}'),
                 ),
               ),
@@ -259,9 +260,14 @@ class _TutorSearchPageState extends State<TutorSearchPage> {
 }
 
 class _TutorCard extends StatelessWidget {
-  const _TutorCard({required this.tutor, required this.onTap});
+  const _TutorCard({
+    required this.tutor,
+    required this.universities,
+    required this.onTap,
+  });
 
   final TutorCard tutor;
+  final List<UniversityOption> universities;
   final VoidCallback onTap;
 
   @override
@@ -300,9 +306,7 @@ class _TutorCard extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              tutor.universityId == null
-                  ? 'Profil ouvert à tous les établissements'
-                  : 'Université déclarée · non vérifiée',
+              _universityLabel(tutor.universityId, universities),
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: AppSpacing.md),
@@ -338,3 +342,11 @@ String _dayName(int day) => const [
   'Vendredi',
   'Samedi',
 ][day];
+
+String _universityLabel(String? id, List<UniversityOption> universities) {
+  if (id == null) return 'Profil ouvert à tous les établissements';
+  final university = universities.where((item) => item.id == id).firstOrNull;
+  return university == null
+      ? 'Université associée · nom indisponible'
+      : '${university.name} · affiliation déclarée, non vérifiée';
+}

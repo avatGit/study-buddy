@@ -104,3 +104,10 @@ class SubjectOption {
   final String name;
   final String? code;
 }
+
+class UniversityOption {
+  const UniversityOption({required this.id, required this.name});
+
+  final String id;
+  final String name;
+}
