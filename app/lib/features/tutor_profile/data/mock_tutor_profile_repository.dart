@@ -52,6 +52,12 @@ class MockTutorProfileRepository implements TutorProfileRepository {
 
   @override
   Future<OwnedTutorProfile> saveSubjects(List<String> subjectIds) async {
+    if (subjectIds.toSet().length != subjectIds.length ||
+        subjectIds.any(
+          (id) => !_catalogue.any((subject) => subject.id == id),
+        )) {
+      throw const FormatException('Choisis des matières actives du catalogue.');
+    }
     _subjectIds
       ..clear()
       ..addAll(subjectIds);
@@ -140,6 +146,10 @@ class MockTutorProfileRepository implements TutorProfileRepository {
     String? startTime,
     String? endTime,
   }) async {
+    _validateExceptionDate(date);
+    if (kind != 'BLOCK_DAY' && kind != 'BLOCK_TIME') {
+      throw const FormatException('Choisis un type d’exception valide.');
+    }
     if (kind == 'BLOCK_TIME' &&
         (startTime == null ||
             endTime == null ||
@@ -169,11 +179,7 @@ class MockTutorProfileRepository implements TutorProfileRepository {
     String? startTime,
     String? endTime,
   }) async {
-    if (DateTime.tryParse(date)?.toIso8601String().substring(0, 10) != date) {
-      throw const FormatException(
-        'Saisis une date valide au format AAAA-MM-JJ.',
-      );
-    }
+    _validateExceptionDate(date);
     final index = _exceptions.indexWhere((item) => item.id == id);
     if (index < 0) throw StateError('Exception indisponible.');
     final previous = _exceptions[index];
@@ -224,6 +230,19 @@ class MockTutorProfileRepository implements TutorProfileRepository {
 
   static bool _validTime(String value) =>
       RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(value);
+
+  static void _validateExceptionDate(String value) {
+    final parsed = DateTime.tryParse(value);
+    if (parsed == null || parsed.toIso8601String().substring(0, 10) != value) {
+      throw const FormatException(
+        'Saisis une date valide au format AAAA-MM-JJ.',
+      );
+    }
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    if (value.compareTo(today) < 0) {
+      throw const FormatException('La date doit être aujourd’hui ou future.');
+    }
+  }
 }
 
 extension on OwnedTutorProfile {
