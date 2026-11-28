@@ -60,8 +60,11 @@ class TutorSearchCubit extends Cubit<TutorSearchState> {
   bool _subjectsLoaded = false;
   bool _universitiesLoaded = false;
 
-  Future<void> load() async {
-    emit(state.copyWith(loading: true, clearFailure: true));
+  Future<void> load({String? initialSubjectId}) async {
+    final filters = initialSubjectId == null
+        ? state.filters
+        : state.filters.copyWith(subjectId: initialSubjectId);
+    emit(state.copyWith(loading: true, filters: filters, clearFailure: true));
     try {
       final subjects = _subjectsLoaded
           ? state.subjects
@@ -71,10 +74,7 @@ class TutorSearchCubit extends Cubit<TutorSearchState> {
           : await _repository.universities();
       _subjectsLoaded = true;
       _universitiesLoaded = true;
-      final result = await _repository.searchTutors(
-        page: 1,
-        filters: state.filters,
-      );
+      final result = await _repository.searchTutors(page: 1, filters: filters);
       emit(
         state.copyWith(
           loading: false,

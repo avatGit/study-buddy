@@ -11,14 +11,20 @@ class ApiTutorProfileRepository implements TutorProfileRepository {
   final ApiClient _client;
 
   @override
-  Future<OwnedTutorProfile> myProfile({required String displayName}) async {
+  Future<OwnedTutorProfile?> existingProfile() async {
     try {
       final response = await _client.dio.get<Object?>(ApiPaths.myTutorProfile);
       return _profile(_map(response.data));
     } on DioException catch (error) {
-      if (error.response?.statusCode != 404) throw mapDioFailure(error);
-      return saveProfile(displayName: displayName, bio: '');
+      if (error.response?.statusCode == 404) return null;
+      throw mapDioFailure(error);
     }
+  }
+
+  @override
+  Future<OwnedTutorProfile> myProfile({required String displayName}) async {
+    final existing = await existingProfile();
+    return existing ?? saveProfile(displayName: displayName, bio: '');
   }
 
   @override

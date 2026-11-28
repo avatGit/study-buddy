@@ -70,16 +70,6 @@ class MainShell extends StatelessWidget {
   }
 }
 
-class HomePlaceholder extends StatelessWidget {
-  const HomePlaceholder({super.key});
-
-  @override
-  Widget build(BuildContext context) => const _PlaceholderPage(
-    title: 'Bienvenue sur StudyBuddy',
-    message: 'Ton espace étudiant sera bientôt disponible.',
-  );
-}
-
 class SessionsPlaceholder extends StatelessWidget {
   const SessionsPlaceholder({super.key});
 
@@ -88,26 +78,5 @@ class SessionsPlaceholder extends StatelessWidget {
     icon: Icons.event_note_outlined,
     message: 'Les demandes, séances et litiges arrivent en V2.',
     onBack: () => context.go('/home'),
-  );
-}
-
-class _PlaceholderPage extends StatelessWidget {
-  const _PlaceholderPage({required this.title, required this.message});
-  final String title;
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.pageMargin),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: AppSpacing.sm),
-          Text(message, textAlign: TextAlign.center),
-        ],
-      ),
-    ),
   );
 }

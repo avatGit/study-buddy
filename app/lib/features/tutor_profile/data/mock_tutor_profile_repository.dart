@@ -4,14 +4,17 @@ import '../domain/tutor_profile_repository.dart';
 class MockTutorProfileRepository implements TutorProfileRepository {
   MockTutorProfileRepository({
     TutorProfileStatus status = TutorProfileStatus.draft,
+    bool hasProfile = true,
   }) : _profile = OwnedTutorProfile(
          id: 'mock-owner-profile',
          displayName: 'Nikie',
          bio: '',
          subjectIds: const [],
          status: status,
-       );
+       ),
+       _hasProfile = hasProfile;
   OwnedTutorProfile _profile;
+  bool _hasProfile;
   final List<String> _subjectIds = [];
   final List<WeeklyAvailability> _slots = [];
   final List<AvailabilityException> _exceptions = [];
@@ -21,7 +24,12 @@ class MockTutorProfileRepository implements TutorProfileRepository {
     SubjectOption(id: 'computer-science', name: 'Informatique', code: 'INFO'),
   ];
   @override
+  Future<OwnedTutorProfile?> existingProfile() async =>
+      _hasProfile ? _profile : null;
+
+  @override
   Future<OwnedTutorProfile> myProfile({required String displayName}) async {
+    _hasProfile = true;
     if (_profile.displayName.isEmpty) {
       _profile = _profile.copy(displayName: displayName);
     }
@@ -42,6 +50,7 @@ class MockTutorProfileRepository implements TutorProfileRepository {
     required String bio,
     String? universityId,
   }) async {
+    _hasProfile = true;
     _profile = _profile.copy(
       displayName: displayName.trim(),
       bio: bio.trim(),
@@ -61,6 +70,7 @@ class MockTutorProfileRepository implements TutorProfileRepository {
     _subjectIds
       ..clear()
       ..addAll(subjectIds);
+    _hasProfile = true;
     _profile = _profile.copy(subjectIds: List.unmodifiable(_subjectIds));
     return _profile;
   }

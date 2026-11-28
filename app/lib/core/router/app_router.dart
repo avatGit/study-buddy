@@ -8,6 +8,7 @@ import '../../../features/auth/presentation/auth_cubit.dart';
 import '../../../features/auth/presentation/auth_page.dart';
 import '../../../features/auth/presentation/auth_state.dart';
 import '../../../features/home/presentation/main_shell.dart';
+import '../../../features/home/presentation/home_page.dart';
 import '../../../features/tutor_search/data/mock_tutor_search_repository.dart';
 import '../../../features/tutor_search/domain/tutor_search_repository.dart';
 import '../../../features/tutor_search/presentation/tutor_profile_page.dart';
@@ -132,7 +133,12 @@ GoRouter createAppRouter(
             routes: [
               GoRoute(
                 path: '/home',
-                builder: (context, state) => const HomePlaceholder(),
+                builder: (context, state) => LearnerHomePage(
+                  fullName: cubit.state.user?.fullName,
+                  universityId: cubit.state.user?.universityId,
+                  searchRepository: tutorRepository,
+                  profileRepository: profileRepository,
+                ),
               ),
             ],
           ),
@@ -142,7 +148,9 @@ GoRouter createAppRouter(
                 path: '/search',
                 builder: (context, state) => BlocProvider(
                   create: (_) => TutorSearchCubit(tutorRepository),
-                  child: const TutorSearchPage(),
+                  child: TutorSearchPage(
+                    initialSubjectId: state.uri.queryParameters['subjectId'],
+                  ),
                 ),
               ),
               GoRoute(
