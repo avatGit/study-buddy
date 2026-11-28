@@ -68,6 +68,7 @@ class _StudyBuddyAppState extends State<StudyBuddyApp> {
     child: MaterialApp.router(
       title: 'StudyBuddy',
       theme: AppTheme.light,
+      themeMode: ThemeMode.light,
       routerConfig: _router,
     ),
   );

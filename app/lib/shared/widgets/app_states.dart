@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import 'app_button.dart';
 
@@ -12,10 +13,15 @@ class LoadingView extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const CircularProgressIndicator(),
+        const CircularProgressIndicator(color: AppColors.primary),
         if (label case final text?) ...[
           const SizedBox(height: AppSpacing.md),
-          Text(text),
+          Text(
+            text,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppColors.onSurface),
+          ),
         ],
       ],
     ),
@@ -34,7 +40,13 @@ class ErrorView extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(message, textAlign: TextAlign.center),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppColors.onSurface),
+          ),
           const SizedBox(height: AppSpacing.lg),
           AppButton(label: 'Réessayer', onPressed: onRetry, secondary: true),
         ],
@@ -51,11 +63,24 @@ class EmptyView extends StatelessWidget {
   Widget build(BuildContext context) => Center(
     child: Padding(
       padding: const EdgeInsets.all(AppSpacing.pageMargin),
-      child: Text(message, textAlign: TextAlign.center),
+      child: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: Theme.of(
+          context,
+        ).textTheme.bodyMedium?.copyWith(color: AppColors.onSurface),
+      ),
     ),
   );
 }
 
 void showSuccessMessage(BuildContext context, String message) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        message,
+        style: const TextStyle(color: AppColors.inverseOnSurface),
+      ),
+    ),
+  );
 }
