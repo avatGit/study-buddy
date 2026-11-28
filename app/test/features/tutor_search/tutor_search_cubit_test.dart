@@ -143,6 +143,11 @@ class _FakeTutorRepository implements TutorSearchRepository {
   ];
 
   @override
+  Future<List<UniversityOption>> universities() async => const [
+    UniversityOption(id: 'university-1', name: 'Université de test'),
+  ];
+
+  @override
   Future<TutorProfile> tutorProfile(String id) async => const TutorProfile(
     id: 'tutor-1',
     displayName: 'Maya Lin',

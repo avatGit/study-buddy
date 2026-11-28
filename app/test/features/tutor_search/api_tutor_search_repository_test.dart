@@ -85,6 +85,16 @@ class _TutorAdapter implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    if (options.path == '/api/universities') {
+      return _json({
+        'items': [
+          {'id': 'university-1', 'name': 'Université de test'},
+        ],
+        'page': 1,
+        'limit': 100,
+        'total': 1,
+      });
+    }
     if (options.path == '/api/tutors') {
       searchQuery = Map.from(options.queryParameters);
       return _json({
