@@ -5,6 +5,8 @@ import type { AuthClaims } from '../auth/auth.types.js';
 import { Dispute } from '../disputes/models/dispute.js';
 import { Session } from '../session-requests/models/session.js';
 import { TutorProfile } from '../tutors/models/tutor-profile.js';
+import { User } from '../auth/models/user.js';
+import { recordNotificationEvent } from '../notifications/notification.service.js';
 import type {
   CancelSessionInput,
   CompleteSessionInput,
@@ -206,24 +208,33 @@ export async function cancelSession(
   sessionId: string,
   input: CancelSessionInput,
 ): Promise<Record<string, unknown>> {
-  const { doc } = await resolveParticipantSession(sessionId, claims.sub);
+  let response: Record<string, unknown> | undefined;
+  const mongoSession = await mongoose.startSession();
+  try {
+    await mongoSession.withTransaction(async () => {
+      const { doc } = await resolveParticipantSession(sessionId, claims.sub, mongoSession);
+      if (doc.status !== 'UPCOMING') {
+        throw invalidTransition(`Only UPCOMING sessions can be cancelled (current status: ${doc.status}).`);
+      }
+      const now = new Date();
+      if (now >= doc.endAt) throw invalidTransition('Cannot cancel a session after its scheduled end.');
 
-  if (doc.status !== 'UPCOMING') {
-    throw invalidTransition(`Only UPCOMING sessions can be cancelled (current status: ${doc.status}).`);
+      doc.status = 'CANCELLED';
+      doc.cancelledBy = new Types.ObjectId(claims.sub);
+      doc.cancelledAt = now;
+      doc.cancellationReason = input.reason;
+      await doc.save({ session: mongoSession });
+      const profile = await TutorProfile.findById(doc.tutorProfileId).select('userId').session(mongoSession).lean();
+      if (!profile) throw notFound();
+      const otherParticipant = doc.learnerId.toString() === claims.sub ? profile.userId : doc.learnerId;
+      await recordNotificationEvent([otherParticipant], 'SESSION_CANCELLED', 'SESSION', doc._id, doc._id, mongoSession);
+      response = serializeSession(doc.toObject() as Parameters<typeof serializeSession>[0]);
+    });
+  } finally {
+    await mongoSession.endSession();
   }
-
-  const now = new Date();
-  if (now >= doc.endAt) {
-    throw invalidTransition('Cannot cancel a session after its scheduled end.');
-  }
-
-  doc.status = 'CANCELLED';
-  doc.cancelledBy = new Types.ObjectId(claims.sub);
-  doc.cancelledAt = now;
-  doc.cancellationReason = input.reason;
-  await doc.save();
-
-  return serializeSession(doc.toObject() as Parameters<typeof serializeSession>[0]);
+  if (!response) throw new Error('Session cancellation completed without a result.');
+  return response;
 }
 
 export async function completeSession(
@@ -335,6 +346,17 @@ export async function openSessionDispute(
 
       doc.status = 'DISPUTED';
       await doc.save({ session: mongoSession });
+      const profile = await TutorProfile.findById(doc.tutorProfileId).select('userId').session(mongoSession).lean();
+      if (!profile) throw notFound();
+      const admins = await User.find({ role: 'ADMIN' }).select('_id').session(mongoSession).lean();
+      await recordNotificationEvent(
+        [profile.userId, ...admins.map((admin) => admin._id)],
+        'DISPUTE_OPENED',
+        'DISPUTE',
+        dispute._id,
+        dispute._id,
+        mongoSession,
+      );
     });
   } catch (error) {
     if (isDuplicateKeyError(error)) {

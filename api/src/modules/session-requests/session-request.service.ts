@@ -20,6 +20,7 @@ import type {
 } from './session-request.schemas.js';
 import { SessionRequest, type SessionRequestStatus } from './models/session-request.js';
 import { Session } from './models/session.js';
+import { recordNotificationEvent } from '../notifications/notification.service.js';
 
 // ---------------------------------------------------------------------------
 // Public error codes (stable, documented)
@@ -433,19 +434,28 @@ export async function createSessionRequest(
 
   const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
 
-  const [doc] = await SessionRequest.create([
-    {
-      learnerId,
-      tutorProfileId,
-      subjectId,
-      startAt: input.startAt,
-      endAt: input.endAt,
-      timeZone: input.timeZone,
-      status: 'PENDING',
-      expiresAt,
-    },
-  ]);
-  if (!doc) throw new Error('Session request creation completed without a document.');
+  let doc: InstanceType<typeof SessionRequest> | undefined;
+  const mongoSession = await mongoose.startSession();
+  try {
+    await mongoSession.withTransaction(async () => {
+      const [created] = await SessionRequest.create([{
+        learnerId,
+        tutorProfileId,
+        subjectId,
+        startAt: input.startAt,
+        endAt: input.endAt,
+        timeZone: input.timeZone,
+        status: 'PENDING',
+        expiresAt,
+      }], { session: mongoSession });
+      if (!created) throw new Error('Session request creation completed without a document.');
+      doc = created;
+      await recordNotificationEvent([profile.userId], 'SESSION_REQUEST_CREATED', 'SESSION_REQUEST', created._id, created._id, mongoSession);
+    });
+  } finally {
+    await mongoSession.endSession();
+  }
+  if (!doc) throw new Error('Session request creation completed without a result.');
   return requestResponse(doc);
 }
 
@@ -610,8 +620,16 @@ export async function acceptSessionRequest(
       doc.status = 'ACCEPTED';
       doc.sessionId = created._id;
       await doc.save({ session: mongoSession });
+      await recordNotificationEvent([doc.learnerId], 'SESSION_REQUEST_ACCEPTED', 'SESSION_REQUEST', doc._id, doc._id, mongoSession);
 
       // Atomically reject conflicting PENDING requests for the same tutor
+      const conflictingRequests = await SessionRequest.find({
+        _id: { $ne: doc._id },
+        tutorProfileId: doc.tutorProfileId,
+        status: 'PENDING',
+        startAt: { $lt: intervalEnd },
+        endAt: { $gt: intervalStart },
+      }).select('_id learnerId').session(mongoSession).lean();
       await SessionRequest.updateMany(
         {
           _id: { $ne: doc._id },
@@ -623,6 +641,16 @@ export async function acceptSessionRequest(
         { $set: { status: 'REJECTED', rejectionReason: SYSTEM_REJECTION_REASON_SLOT_BOOKED } },
         { session: mongoSession },
       );
+      for (const conflicting of conflictingRequests) {
+        await recordNotificationEvent(
+          [conflicting.learnerId],
+          'SESSION_REQUEST_REJECTED',
+          'SESSION_REQUEST',
+          conflicting._id,
+          conflicting._id,
+          mongoSession,
+        );
+      }
     });
   } catch (error) {
     if (error instanceof ApiError && error.code === EXPIRY_CODE) {
@@ -663,8 +691,19 @@ export async function rejectSessionRequest(
     throw invalidTransition(`Only PENDING requests can be rejected (current status: ${doc.status}).`);
   }
 
-  doc.status = 'REJECTED';
-  await doc.save();
+  const mongoSession = await mongoose.startSession();
+  try {
+    await mongoSession.withTransaction(async () => {
+      const current = await SessionRequest.findById(requestId).session(mongoSession);
+      if (!current || current.status !== 'PENDING') throw invalidTransition('Only PENDING requests can be rejected.');
+      current.status = 'REJECTED';
+      await current.save({ session: mongoSession });
+      await recordNotificationEvent([current.learnerId], 'SESSION_REQUEST_REJECTED', 'SESSION_REQUEST', current._id, current._id, mongoSession);
+      doc.set(current.toObject());
+    });
+  } finally {
+    await mongoSession.endSession();
+  }
   return requestResponse(doc);
 }
 
@@ -704,13 +743,20 @@ export async function counterProposeSessionRequest(
   }
 
   // Do NOT extend expiresAt — keep the original 48 h deadline
-  doc.status = 'COUNTER_PROPOSED';
-  doc.counterProposal = {
-    startAt: input.startAt,
-    endAt: input.endAt,
-    timeZone: input.timeZone,
-  };
-  await doc.save();
+  const mongoSession = await mongoose.startSession();
+  try {
+    await mongoSession.withTransaction(async () => {
+      const current = await SessionRequest.findById(requestId).session(mongoSession);
+      if (!current || current.status !== 'PENDING') throw invalidTransition('Only PENDING requests can receive a counter-proposal.');
+      current.status = 'COUNTER_PROPOSED';
+      current.counterProposal = { startAt: input.startAt, endAt: input.endAt, timeZone: input.timeZone };
+      await current.save({ session: mongoSession });
+      await recordNotificationEvent([current.learnerId], 'SESSION_REQUEST_COUNTER_PROPOSED', 'SESSION_REQUEST', current._id, current._id, mongoSession);
+      doc.set(current.toObject());
+    });
+  } finally {
+    await mongoSession.endSession();
+  }
   return requestResponse(doc);
 }
 
@@ -817,8 +863,16 @@ export async function acceptCounterProposal(
       doc.status = 'ACCEPTED';
       doc.sessionId = created._id;
       await doc.save({ session: mongoSession });
+      await recordNotificationEvent([tutorProfile!.userId], 'SESSION_COUNTER_PROPOSAL_ACCEPTED', 'SESSION', created._id, doc._id, mongoSession);
 
       // Atomically reject conflicting PENDING requests for the same tutor
+      const conflictingRequests = await SessionRequest.find({
+        _id: { $ne: doc._id },
+        tutorProfileId: doc.tutorProfileId,
+        status: 'PENDING',
+        startAt: { $lt: intervalEnd },
+        endAt: { $gt: intervalStart },
+      }).select('_id learnerId').session(mongoSession).lean();
       await SessionRequest.updateMany(
         {
           _id: { $ne: doc._id },
@@ -830,6 +884,16 @@ export async function acceptCounterProposal(
         { $set: { status: 'REJECTED', rejectionReason: SYSTEM_REJECTION_REASON_SLOT_BOOKED } },
         { session: mongoSession },
       );
+      for (const conflicting of conflictingRequests) {
+        await recordNotificationEvent(
+          [conflicting.learnerId],
+          'SESSION_REQUEST_REJECTED',
+          'SESSION_REQUEST',
+          conflicting._id,
+          conflicting._id,
+          mongoSession,
+        );
+      }
     });
   } catch (error) {
     if (error instanceof ApiError && error.code === EXPIRY_CODE) {
@@ -871,8 +935,20 @@ export async function cancelSessionRequest(
     );
   }
 
-  doc.status = 'CANCELLED';
-  await doc.save();
+  const mongoSession = await mongoose.startSession();
+  try {
+    await mongoSession.withTransaction(async () => {
+      const current = await SessionRequest.findById(requestId).session(mongoSession);
+      if (!current || (current.status !== 'PENDING' && current.status !== 'COUNTER_PROPOSED')) {
+        throw invalidTransition('Only PENDING or COUNTER_PROPOSED requests can be cancelled.');
+      }
+      current.status = 'CANCELLED';
+      await current.save({ session: mongoSession });
+      doc.set(current.toObject());
+    });
+  } finally {
+    await mongoSession.endSession();
+  }
   return requestResponse(doc);
 }
 

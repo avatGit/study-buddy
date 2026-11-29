@@ -14,6 +14,7 @@ import { AvailabilityException } from '../src/modules/availability/models/availa
 import { RecurringAvailability } from '../src/modules/availability/models/recurring-availability.js';
 import { AuthSession } from '../src/modules/auth/models/auth-session.js';
 import { User } from '../src/modules/auth/models/user.js';
+import { Notification } from '../src/modules/notifications/models/notification.js';
 import { SessionRequest } from '../src/modules/session-requests/models/session-request.js';
 import { Session } from '../src/modules/session-requests/models/session.js';
 import { Subject } from '../src/modules/subjects/models/subject.js';
@@ -109,6 +110,7 @@ describe('session-request lifecycle API', () => {
       AvailabilityException.init(),
       SessionRequest.init(),
       Session.init(),
+      Notification.init(),
     ]);
   }, 120_000);
 
@@ -123,6 +125,7 @@ describe('session-request lifecycle API', () => {
       AvailabilityException.deleteMany({}),
       SessionRequest.deleteMany({}),
       Session.deleteMany({}),
+      Notification.deleteMany({}),
     ]);
     app = createApp(config);
   });
@@ -255,6 +258,12 @@ describe('session-request lifecycle API', () => {
       timeZone: 'Europe/Paris',
     });
     expect(new Date(res.body.expiresAt as string).getTime()).toBeGreaterThan(Date.now() + 47 * 3600 * 1000);
+    const createdNotifications = await Notification.find({}).lean();
+    expect(createdNotifications).toHaveLength(1);
+    expect(createdNotifications[0]?.recipientId.toString()).toBe(
+      (await TutorProfile.findById(tutorProfileId).lean())?.userId.toString(),
+    );
+    expect(createdNotifications[0]?.type).toBe('SESSION_REQUEST_CREATED');
 
     // Missing fields
     const missingTutor = await request(app)
@@ -625,6 +634,7 @@ describe('session-request lifecycle API', () => {
     // Only one session created
     const sessionCount = await Session.countDocuments({ requestId: created.body.id });
     expect(sessionCount).toBe(1);
+    expect(await Notification.countDocuments({ recipientId: learner.userId, type: 'SESSION_REQUEST_ACCEPTED' })).toBe(1);
   });
 
   it('rejects overlapping PENDING requests when one is accepted', async () => {
@@ -799,6 +809,7 @@ describe('session-request lifecycle API', () => {
       .set('Authorization', `Bearer ${tutorAcc.token}`);
     expect(rejected.status).toBe(200);
     expect(rejected.body.status).toBe('REJECTED');
+    expect(await Notification.countDocuments({ recipientId: learner.userId, type: 'SESSION_REQUEST_REJECTED' })).toBe(1);
 
     // Learner cannot reject
     const created2 = await createValidRequest(learner.token, tutorProfileId, subjectId, iv);
@@ -832,6 +843,7 @@ describe('session-request lifecycle API', () => {
       .send({ startAt: cpStart.toISOString(), endAt: cpEnd.toISOString(), timeZone: 'Europe/Paris' });
     expect(counter.status).toBe(200);
     expect(counter.body.status).toBe('COUNTER_PROPOSED');
+    expect(await Notification.countDocuments({ recipientId: learner.userId, type: 'SESSION_REQUEST_COUNTER_PROPOSED' })).toBe(1);
     expect(counter.body.counterProposal).toMatchObject({
       startAt: cpStart.toISOString(),
       endAt: cpEnd.toISOString(),
@@ -913,6 +925,7 @@ describe('session-request lifecycle API', () => {
     expect(accepted.status).toBe(201);
     expect(accepted.body.status).toBe('UPCOMING');
     expect(accepted.body.startAt).toBe(cpStart.toISOString());
+    expect(await Notification.countDocuments({ recipientId: tutorAcc.userId, type: 'SESSION_COUNTER_PROPOSAL_ACCEPTED' })).toBe(1);
 
     const sessionCount = await Session.countDocuments({ requestId: created.body.id });
     expect(sessionCount).toBe(1);
@@ -1305,6 +1318,7 @@ describe('session-request lifecycle API', () => {
       const reqAfter = await SessionRequest.findById(req1.body.id).lean();
       expect(reqAfter?.status).toBe('PENDING');
       expect(reqAfter?.sessionId).toBeUndefined();
+      expect(await Notification.countDocuments({ type: 'SESSION_REQUEST_ACCEPTED' })).toBe(0);
     } finally {
       spy.mockRestore();
     }
