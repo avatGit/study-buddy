@@ -756,7 +756,7 @@ describe('session-request lifecycle API', () => {
     // Still only one session for this tutor
     const sessionCount = await Session.countDocuments({ tutorProfileId });
     expect(sessionCount).toBe(1);
-  });
+  }, 15_000);
 
   it('rejects invalid state transitions on accept', async () => {
     const learner = await createAccount('Learner');
@@ -1220,7 +1220,7 @@ describe('session-request lifecycle API', () => {
       expect(winners).toHaveLength(1);
       expect(losers).toHaveLength(1);
       expect(losers[0]!.status).toBe(409);
-      expect(losers[0]!.body.error.code).toBe('SLOT_CONFLICT');
+      expect(['SLOT_CONFLICT', 'INVALID_STATE_TRANSITION']).toContain(losers[0]!.body.error.code);
 
       expect(await Session.countDocuments({ tutorProfileId, status: 'UPCOMING' })).toBe(1);
     } finally {

@@ -23,6 +23,8 @@ tags:
   - name: Subjects
   - name: Tutors
   - name: SessionRequests
+  - name: Sessions
+  - name: AdminDisputes
 security: []
 paths:
   /health:
@@ -1065,6 +1067,301 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /api/sessions:
+    get:
+      tags: [Sessions]
+      operationId: listSessions
+      summary: List sessions for the authenticated participant
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - in: query
+          name: role
+          schema:
+            type: string
+            enum: [learner, tutor]
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [UPCOMING, CANCELLED, HELD, NO_SHOW_LEARNER, NO_SHOW_TUTOR, DISPUTED, RESOLVED_NO_FAULT]
+        - in: query
+          name: from
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: to
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Paginated sessions for the authenticated participant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionPage'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/sessions/{id}:
+    get:
+      tags: [Sessions]
+      operationId: getSessionById
+      summary: Read a session as an assigned participant or ADMIN
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Session details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/sessions/{id}/cancel:
+    post:
+      tags: [Sessions]
+      operationId: cancelSession
+      summary: Cancel an UPCOMING session before its scheduled end
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelSessionRequest'
+      responses:
+        '200':
+          description: Session marked CANCELLED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/sessions/{id}/complete:
+    post:
+      tags: [Sessions]
+      operationId: completeSession
+      summary: Record HELD or NO_SHOW_LEARNER outcome as the assigned tutor after scheduledEnd
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteSessionRequest'
+      responses:
+        '200':
+          description: Session outcome recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/sessions/{id}/disputes:
+    post:
+      tags: [Sessions]
+      operationId: openSessionDispute
+      summary: Open a dispute as the assigned learner
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpenDisputeRequest'
+      responses:
+        '201':
+          description: Dispute opened and session marked DISPUTED atomically.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dispute'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/admin/disputes:
+    get:
+      tags: [AdminDisputes]
+      operationId: listAdminDisputes
+      summary: List disputes for administrator review
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [OPEN, RESOLVED]
+      responses:
+        '200':
+          description: Paginated disputes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisputePage'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/admin/disputes/{id}:
+    get:
+      tags: [AdminDisputes]
+      operationId: getAdminDisputeDetail
+      summary: Inspect a dispute and its session/participant investigation context
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Dispute with session and participant context.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDisputeDetail'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/admin/disputes/{id}/resolve:
+    post:
+      tags: [AdminDisputes]
+      operationId: resolveAdminDispute
+      summary: Resolve an OPEN dispute and update the associated session atomically
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveDisputeRequest'
+      responses:
+        '200':
+          description: Dispute resolved and session updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dispute'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
 components:
   securitySchemes:
     BearerAuth:
@@ -1603,13 +1900,194 @@ components:
           type: string
         status:
           type: string
-          enum: [UPCOMING, CANCELLED, HELD, NO_SHOW_LEARNER, DISPUTED]
+          enum: [UPCOMING, CANCELLED, HELD, NO_SHOW_LEARNER, NO_SHOW_TUTOR, DISPUTED, RESOLVED_NO_FAULT]
+        completedAt:
+          type: string
+          format: date-time
+        cancelledBy:
+          $ref: '#/components/schemas/ObjectId'
+        cancelledAt:
+          type: string
+          format: date-time
+        cancellationReason:
+          type: string
         createdAt:
           type: string
           format: date-time
         updatedAt:
           type: string
           format: date-time
+    SessionPage:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Session'
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+    CancelSessionRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    CompleteSessionRequest:
+      type: object
+      additionalProperties: false
+      required: [outcome]
+      properties:
+        outcome:
+          type: string
+          enum: [HELD, NO_SHOW_LEARNER]
+    OpenDisputeRequest:
+      type: object
+      additionalProperties: false
+      required: [type, reason]
+      properties:
+        type:
+          type: string
+          enum: [NO_SHOW_TUTOR, CONTEST_HELD, CONTEST_NO_SHOW_LEARNER]
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    ResolveDisputeRequest:
+      type: object
+      additionalProperties: false
+      required: [outcome, rationale]
+      properties:
+        outcome:
+          type: string
+          enum: [HELD, NO_SHOW_LEARNER, NO_SHOW_TUTOR, RESOLVED_NO_FAULT]
+        rationale:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    DisputeResolution:
+      type: object
+      required: [outcome, rationale, resolvedBy, resolvedAt]
+      properties:
+        outcome:
+          type: string
+          enum: [HELD, NO_SHOW_LEARNER, NO_SHOW_TUTOR, RESOLVED_NO_FAULT]
+        rationale:
+          type: string
+        resolvedBy:
+          $ref: '#/components/schemas/ObjectId'
+        resolvedAt:
+          type: string
+          format: date-time
+    Dispute:
+      type: object
+      required: [id, sessionId, openedBy, type, reason, status, priorSessionStatus, createdAt, updatedAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        sessionId:
+          $ref: '#/components/schemas/ObjectId'
+        openedBy:
+          $ref: '#/components/schemas/ObjectId'
+        type:
+          type: string
+          enum: [NO_SHOW_TUTOR, CONTEST_HELD, CONTEST_NO_SHOW_LEARNER]
+        reason:
+          type: string
+        status:
+          type: string
+          enum: [OPEN, RESOLVED]
+        priorSessionStatus:
+          type: string
+          enum: [UPCOMING, CANCELLED, HELD, NO_SHOW_LEARNER, NO_SHOW_TUTOR, DISPUTED, RESOLVED_NO_FAULT]
+        priorCompletedAt:
+          type: string
+          format: date-time
+        resolution:
+          $ref: '#/components/schemas/DisputeResolution'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    DisputePage:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Dispute'
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+    AdminDisputeDetail:
+      allOf:
+        - $ref: '#/components/schemas/Dispute'
+        - type: object
+          required: [session, context]
+          properties:
+            session:
+              $ref: '#/components/schemas/Session'
+            context:
+              type: object
+              required: [learner, tutor, subject]
+              properties:
+                learner:
+                  type: object
+                  nullable: true
+                  properties:
+                    id:
+                      $ref: '#/components/schemas/ObjectId'
+                    fullName:
+                      type: string
+                      nullable: true
+                    email:
+                      type: string
+                tutor:
+                  type: object
+                  nullable: true
+                  properties:
+                    profileId:
+                      $ref: '#/components/schemas/ObjectId'
+                    displayName:
+                      type: string
+                    userId:
+                      $ref: '#/components/schemas/ObjectId'
+                    fullName:
+                      type: string
+                      nullable: true
+                    email:
+                      type: string
+                subject:
+                  type: object
+                  nullable: true
+                  properties:
+                    id:
+                      $ref: '#/components/schemas/ObjectId'
+                    name:
+                      type: string
+                    code:
+                      type: string
   responses:
     MalformedRequest:
       description: Malformed JSON or another malformed request body.

@@ -7,7 +7,9 @@ import { requestLogger } from './common/logger.js';
 import type { Environment } from './config/env.js';
 import { createErrorHandler } from './middleware/error-handler.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createAdminDisputeRouter } from './modules/disputes/dispute.routes.js';
 import { createSessionRequestRouter } from './modules/session-requests/session-request.routes.js';
+import { createSessionRouter } from './modules/sessions/session.routes.js';
 import { createSubjectRouter } from './modules/subjects/subject.routes.js';
 import { createTutorRouter } from './modules/tutors/tutor.routes.js';
 import { createUniversityRouter } from './modules/universities/university.routes.js';
@@ -34,6 +36,8 @@ export function createApp(config: Environment): Express {
   app.use(express.json({ limit: '1mb' }));
   app.use('/api/auth', createAuthRouter(config));
   app.use('/api/session-requests', createSessionRequestRouter(config));
+  app.use('/api/sessions', createSessionRouter(config));
+  app.use('/api/admin/disputes', createAdminDisputeRouter(config));
   app.use('/api/subjects', createSubjectRouter(config));
   app.use('/api/tutors', createTutorRouter(config));
   app.use('/api/universities', createUniversityRouter());

@@ -1,6 +1,13 @@
 import mongoose, { Schema, Types, type Model } from 'mongoose';
 
-export type SessionStatus = 'UPCOMING' | 'CANCELLED' | 'HELD' | 'NO_SHOW_LEARNER' | 'DISPUTED';
+export type SessionStatus =
+  | 'UPCOMING'
+  | 'CANCELLED'
+  | 'HELD'
+  | 'NO_SHOW_LEARNER'
+  | 'NO_SHOW_TUTOR'
+  | 'DISPUTED'
+  | 'RESOLVED_NO_FAULT';
 
 export interface SessionFields {
   requestId: Types.ObjectId;
@@ -12,6 +19,9 @@ export interface SessionFields {
   timeZone: string;
   status: SessionStatus;
   completedAt?: Date;
+  cancelledBy?: Types.ObjectId;
+  cancelledAt?: Date;
+  cancellationReason?: string;
 }
 
 const sessionSchema = new Schema<SessionFields>(
@@ -25,11 +35,22 @@ const sessionSchema = new Schema<SessionFields>(
     timeZone: { type: String, required: true },
     status: {
       type: String,
-      enum: ['UPCOMING', 'CANCELLED', 'HELD', 'NO_SHOW_LEARNER', 'DISPUTED'],
+      enum: [
+        'UPCOMING',
+        'CANCELLED',
+        'HELD',
+        'NO_SHOW_LEARNER',
+        'NO_SHOW_TUTOR',
+        'DISPUTED',
+        'RESOLVED_NO_FAULT',
+      ],
       required: true,
       default: 'UPCOMING',
     },
     completedAt: { type: Date },
+    cancelledBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    cancelledAt: { type: Date },
+    cancellationReason: { type: String, trim: true, maxlength: 1000 },
   },
   {
     collection: 'sessions',
@@ -43,6 +64,17 @@ sessionSchema.index({ tutorProfileId: 1, status: 1, startAt: 1, endAt: 1 });
 // Participant lookups
 sessionSchema.index({ learnerId: 1, status: 1, startAt: -1 });
 sessionSchema.index({ tutorProfileId: 1, status: 1, startAt: -1 });
+
+/**
+ * Reusable domain predicate: only a final HELD session with no OPEN dispute
+ * is eligible for a standard learner review.
+ */
+export function isSessionEligibleForReview(
+  session: Pick<SessionFields, 'status'>,
+  hasOpenDispute: boolean,
+): boolean {
+  return session.status === 'HELD' && !hasOpenDispute;
+}
 
 const existingModel = mongoose.models.Session as Model<SessionFields> | undefined;
 
