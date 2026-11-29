@@ -22,6 +22,7 @@ tags:
   - name: Users
   - name: Subjects
   - name: Tutors
+  - name: SessionRequests
 security: []
 paths:
   /health:
@@ -811,6 +812,259 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/session-requests:
+    post:
+      tags: [SessionRequests]
+      operationId: createSessionRequest
+      summary: Create a tutoring session request
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSessionRequest'
+      responses:
+        '201':
+          description: Session request created in PENDING status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionRequest'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    get:
+      tags: [SessionRequests]
+      operationId: listSessionRequests
+      summary: List session requests for the authenticated participant
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [PENDING, COUNTER_PROPOSED, ACCEPTED, REJECTED, CANCELLED, EXPIRED]
+        - in: query
+          name: role
+          schema:
+            type: string
+            enum: [learner, tutor]
+      responses:
+        '200':
+          description: Paginated session requests where the caller is learner or targeted tutor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionRequestPage'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/session-requests/{id}:
+    get:
+      tags: [SessionRequests]
+      operationId: getSessionRequestById
+      summary: Read a session request as a participant
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Session request details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/session-requests/{id}/accept:
+    post:
+      tags: [SessionRequests]
+      operationId: acceptSessionRequest
+      summary: Accept a PENDING session request as the targeted tutor
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '201':
+          description: Request accepted and one UPCOMING session created atomically.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/session-requests/{id}/reject:
+    post:
+      tags: [SessionRequests]
+      operationId: rejectSessionRequest
+      summary: Reject a PENDING session request as the targeted tutor
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Request marked REJECTED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/session-requests/{id}/counter-proposals:
+    post:
+      tags: [SessionRequests]
+      operationId: counterProposeSessionRequest
+      summary: Submit a counter-proposal as the targeted tutor
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CounterProposalRequest'
+      responses:
+        '200':
+          description: Request updated to COUNTER_PROPOSED without extending expiresAt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionRequest'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/session-requests/{id}/accept-counter-proposal:
+    post:
+      tags: [SessionRequests]
+      operationId: acceptCounterProposal
+      summary: Accept a COUNTER_PROPOSED request as the original learner
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '201':
+          description: Counter-proposal accepted and one UPCOMING session created atomically.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/session-requests/{id}/cancel:
+    post:
+      tags: [SessionRequests]
+      operationId: cancelSessionRequest
+      summary: Cancel a PENDING or COUNTER_PROPOSED request as the original learner
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Request marked CANCELLED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
 components:
   securitySchemes:
     BearerAuth:
@@ -1224,6 +1478,135 @@ components:
           type: string
           format: date-time
       description: BLOCK_DAY responses omit startTime and endTime.
+    CreateSessionRequest:
+      type: object
+      additionalProperties: false
+      required: [tutorProfileId, subjectId, startAt, endAt, timeZone]
+      properties:
+        tutorProfileId:
+          $ref: '#/components/schemas/ObjectId'
+        subjectId:
+          $ref: '#/components/schemas/ObjectId'
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        timeZone:
+          type: string
+          minLength: 1
+    CounterProposalRequest:
+      type: object
+      additionalProperties: false
+      required: [startAt, endAt, timeZone]
+      properties:
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        timeZone:
+          type: string
+          minLength: 1
+    CounterProposal:
+      type: object
+      required: [startAt, endAt, timeZone]
+      properties:
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        timeZone:
+          type: string
+    SessionRequest:
+      type: object
+      required: [id, learnerId, tutorProfileId, subjectId, startAt, endAt, timeZone, status, expiresAt, createdAt, updatedAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        learnerId:
+          $ref: '#/components/schemas/ObjectId'
+        tutorProfileId:
+          $ref: '#/components/schemas/ObjectId'
+        subjectId:
+          $ref: '#/components/schemas/ObjectId'
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        timeZone:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, COUNTER_PROPOSED, ACCEPTED, REJECTED, CANCELLED, EXPIRED]
+        expiresAt:
+          type: string
+          format: date-time
+        counterProposal:
+          $ref: '#/components/schemas/CounterProposal'
+        sessionId:
+          $ref: '#/components/schemas/ObjectId'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    SessionRequestPage:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionRequest'
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+    Session:
+      type: object
+      required: [id, requestId, learnerId, tutorProfileId, subjectId, startAt, endAt, timeZone, status, createdAt, updatedAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        requestId:
+          $ref: '#/components/schemas/ObjectId'
+        learnerId:
+          $ref: '#/components/schemas/ObjectId'
+        tutorProfileId:
+          $ref: '#/components/schemas/ObjectId'
+        subjectId:
+          $ref: '#/components/schemas/ObjectId'
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        timeZone:
+          type: string
+        status:
+          type: string
+          enum: [UPCOMING, CANCELLED, HELD, NO_SHOW_LEARNER, DISPUTED]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
   responses:
     MalformedRequest:
       description: Malformed JSON or another malformed request body.
