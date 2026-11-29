@@ -25,7 +25,6 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
   final _exceptionStart = TextEditingController(text: '09:00');
   final _exceptionEnd = TextEditingController(text: '10:00');
   int _day = 1;
-  String _studyLevel = 'Licence';
   bool _blockDay = true;
   bool _initialized = false;
 
@@ -166,22 +165,9 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            DropdownButtonFormField<String>(
-              initialValue: _studyLevel,
-              items: const ['Licence', 'Master', 'Doctorat']
-                  .map(
-                    (value) =>
-                        DropdownMenuItem(value: value, child: Text(value)),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                if (value != null) setState(() => _studyLevel = value);
-              },
-              decoration: const InputDecoration(labelText: 'Niveau d’étude'),
-            ),
-            Text(
-              'Cette sélection est temporaire : le contrat API ne prévoit pas ce champ.',
-              style: Theme.of(context).textTheme.bodySmall,
+            const InputDecorator(
+              decoration: InputDecoration(labelText: 'Niveau d’étude'),
+              child: Text('Non pris en charge par le contrat API actuel'),
             ),
             const SizedBox(height: AppSpacing.sm),
             OutlinedButton(
@@ -444,7 +430,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
               FilledButton(
                 onPressed: state.saving || missing.isNotEmpty
                     ? null
-                    : cubit.publish,
+                    : () => _confirmPublish(cubit),
                 child: state.saving
                     ? const CircularProgressIndicator()
                     : const Text('Publier mon profil'),
@@ -505,6 +491,29 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
       ],
     ),
   );
+
+  Future<void> _confirmPublish(TutorProfileCubit cubit) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Publier ton profil ?'),
+        content: const Text(
+          'Ton profil et tes disponibilités seront visibles par les apprenants.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Publier'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) await cubit.publish();
+  }
 
   Future<void> _editSlot(WeeklyAvailability slot) async {
     final start = TextEditingController(text: slot.startTime);

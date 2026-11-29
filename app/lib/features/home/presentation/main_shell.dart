@@ -51,7 +51,7 @@ class MainShell extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: 'Notifications',
-            onPressed: () => context.push('/v2/notifications'),
+            onPressed: () => context.push('/notifications'),
             icon: const Icon(Icons.notifications_none),
           ),
           const SizedBox(width: AppSpacing.xs),

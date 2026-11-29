@@ -1,5 +1,8 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../auth/domain/study_user.dart' show StudyUser;
+import '../../sessions/data/api_interactions_repository.dart';
+import '../../sessions/domain/interaction_models.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../shared/widgets/app_states.dart';
@@ -7,9 +10,16 @@ import '../domain/tutor.dart';
 import 'tutor_search_cubit.dart';
 
 class TutorProfilePage extends StatefulWidget {
-  const TutorProfilePage({required this.tutorId, super.key});
+  const TutorProfilePage({
+    required this.tutorId,
+    this.interactions,
+    this.user,
+    super.key,
+  });
 
   final String tutorId;
+  final ApiInteractionsRepository? interactions;
+  final StudyUser? user;
 
   @override
   State<TutorProfilePage> createState() => _TutorProfilePageState();
@@ -42,19 +52,22 @@ class _TutorProfilePageState extends State<TutorProfilePage> {
                 child: TutorProfileContent(
                   tutor: state.profile!,
                   universities: state.universities,
+                  interactions: widget.interactions,
                 ),
               ),
               SafeArea(
                 minimum: const EdgeInsets.all(AppSpacing.pageMargin),
                 child: SizedBox(
                   width: double.infinity,
-                  child: Tooltip(
-                    message: 'Demander une séance',
-                    child: FilledButton.icon(
-                      onPressed: null,
-                      icon: const Icon(Icons.event_available_outlined),
-                      label: const Text('Bientôt disponible'),
-                    ),
+                  child: FilledButton.icon(
+                    onPressed:
+                        widget.interactions == null ||
+                            widget.user == null ||
+                            state.profile!.subjects.isEmpty
+                        ? null
+                        : () => _requestSession(state.profile!),
+                    icon: const Icon(Icons.event_available_outlined),
+                    label: const Text('Demander une séance'),
                   ),
                 ),
               ),
@@ -62,16 +75,83 @@ class _TutorProfilePageState extends State<TutorProfilePage> {
           );
         },
       );
+
+  Future<void> _requestSession(TutorProfile tutor) async {
+    var subjectId = tutor.subjects.first.id;
+    final chosen = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Demander une séance'),
+        content: StatefulBuilder(
+          builder: (context, setDialogState) => DropdownButtonFormField<String>(
+            initialValue: subjectId,
+            items: tutor.subjects
+                .map(
+                  (subject) => DropdownMenuItem(
+                    value: subject.id,
+                    child: Text(subject.name),
+                  ),
+                )
+                .toList(),
+            onChanged: (value) =>
+                setDialogState(() => subjectId = value ?? subjectId),
+            decoration: const InputDecoration(labelText: 'Matière'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, subjectId),
+            child: const Text('Continuer'),
+          ),
+        ],
+      ),
+    );
+    if (chosen == null || !mounted) {
+      return;
+    }
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    final start = DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 10);
+    try {
+      await widget.interactions!.createRequest(
+        tutorProfileId: tutor.id,
+        subjectId: chosen,
+        startAt: start,
+        endAt: start.add(const Duration(hours: 1)),
+        timeZone: 'Africa/Ouagadougou',
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Demande envoyée au tuteur.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Demande non envoyée. Vérifie tes disponibilités et réessaie.',
+            ),
+          ),
+        );
+      }
+    }
+  }
 }
 
 class TutorProfileContent extends StatelessWidget {
   const TutorProfileContent({
     required this.tutor,
     required this.universities,
+    this.interactions,
     super.key,
   });
   final TutorProfile tutor;
   final List<UniversityOption> universities;
+  final ApiInteractionsRepository? interactions;
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(
@@ -168,11 +248,37 @@ class TutorProfileContent extends StatelessWidget {
       const SizedBox(height: AppSpacing.lg),
       Text('Avis récents', style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: AppSpacing.sm),
-      OutlinedButton.icon(
-        onPressed: null,
-        icon: const Icon(Icons.star_outline),
-        label: const Text('Bientôt disponible'),
-      ),
+      if (interactions == null ||
+          tutor.reviewCount == null ||
+          tutor.reviewCount == 0)
+        const Text('Aucun avis publié pour le moment.')
+      else
+        FutureBuilder<List<TutorReviewRecord>>(
+          future: interactions!.tutorReviews(tutor.id),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const LinearProgressIndicator();
+            }
+            if (snapshot.hasError) {
+              return const Text('Les avis sont temporairement indisponibles.');
+            }
+            final reviews = snapshot.data ?? const <TutorReviewRecord>[];
+            if (reviews.isEmpty) {
+              return const Text('Aucun avis publié pour le moment.');
+            }
+            return Column(
+              children: reviews
+                  .map(
+                    (review) => ListTile(
+                      leading: const Icon(Icons.star),
+                      title: Text('${review.rating} / 5'),
+                      subtitle: Text(review.createdAt.toLocal().toString()),
+                    ),
+                  )
+                  .toList(),
+            );
+          },
+        ),
     ],
   );
 }

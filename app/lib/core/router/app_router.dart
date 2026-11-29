@@ -19,6 +19,11 @@ import '../../../features/tutor_profile/domain/tutor_profile_repository.dart';
 import '../../../features/tutor_profile/presentation/tutor_profile_cubit.dart'
     as editor;
 import '../../../features/tutor_profile/presentation/tutor_profile_page.dart';
+import '../../../features/sessions/data/api_interactions_repository.dart';
+import '../../../features/sessions/presentation/interactions_pages.dart';
+import '../../../features/notifications/presentation/notifications_page.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/storage/session_tokens.dart';
 import '../../../shared/widgets/app_states.dart';
 import '../../../shared/widgets/coming_soon_view.dart';
 
@@ -49,11 +54,15 @@ GoRouter createAppRouter(
   AuthRouterRefresh? refreshListenable,
   TutorSearchRepository? tutorSearchRepository,
   TutorProfileRepository? tutorProfileRepository,
+  SessionTokens? tokens,
 }) {
   final refresh = refreshListenable ?? AuthRouterRefresh(cubit);
   final tutorRepository = tutorSearchRepository ?? MockTutorSearchRepository();
   final profileRepository =
       tutorProfileRepository ?? MockTutorProfileRepository();
+  final interactions = tokens == null
+      ? null
+      : ApiInteractionsRepository(client: ApiClient(tokens: tokens));
   return GoRouter(
     initialLocation: '/',
     refreshListenable: refresh,
@@ -125,6 +134,12 @@ GoRouter createAppRouter(
           );
         },
       ),
+      if (interactions != null)
+        GoRoute(
+          path: '/notifications',
+          builder: (context, state) =>
+              NotificationCenterPage(repository: interactions),
+        ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             MainShell(navigationShell: navigationShell),
@@ -157,7 +172,11 @@ GoRouter createAppRouter(
                 path: '/search/tutors/:id',
                 builder: (context, state) => BlocProvider(
                   create: (_) => TutorProfileCubit(tutorRepository),
-                  child: TutorProfilePage(tutorId: state.pathParameters['id']!),
+                  child: TutorProfilePage(
+                    tutorId: state.pathParameters['id']!,
+                    interactions: interactions,
+                    user: cubit.state.user,
+                  ),
                 ),
               ),
             ],
@@ -166,7 +185,15 @@ GoRouter createAppRouter(
             routes: [
               GoRoute(
                 path: '/sessions',
-                builder: (context, state) => const SessionsPlaceholder(),
+                builder: (context, state) =>
+                    interactions == null || cubit.state.user == null
+                    ? const SessionsPlaceholder()
+                    : SessionsPage(
+                        repository: interactions,
+                        user: cubit.state.user!,
+                        resourceType: state.uri.queryParameters['resourceType'],
+                        resourceId: state.uri.queryParameters['resourceId'],
+                      ),
               ),
             ],
           ),

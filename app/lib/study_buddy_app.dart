@@ -66,6 +66,7 @@ class _StudyBuddyAppState extends State<StudyBuddyApp> {
       refreshListenable: _routerRefresh,
       tutorSearchRepository: _tutorSearchRepository,
       tutorProfileRepository: _tutorProfileRepository,
+      tokens: dependencies.tokens,
     );
     _authCubit.restoreSession();
   }
