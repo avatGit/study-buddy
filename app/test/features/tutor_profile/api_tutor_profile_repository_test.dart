@@ -7,6 +7,7 @@ import 'package:studybuddy_app/core/network/api_client.dart';
 import 'package:studybuddy_app/core/storage/session_tokens.dart';
 import 'package:studybuddy_app/core/storage/token_store.dart';
 import 'package:studybuddy_app/features/tutor_profile/data/api_tutor_profile_repository.dart';
+import 'package:studybuddy_app/features/tutor_profile/domain/tutor_profile_repository.dart';
 
 void main() {
   test('checking profile presence does not create a missing profile', () async {
@@ -34,7 +35,11 @@ void main() {
 
     await repository.myProfile(displayName: 'Nikie');
     await repository.subjects();
-    await repository.saveProfile(displayName: 'Nikie', bio: 'Tutor bio');
+    await repository.saveProfile(
+      displayName: 'Nikie',
+      bio: 'Tutor bio',
+      studyLevel: TutorStudyLevel.master,
+    );
     await repository.saveSubjects(['subject-1']);
     await repository.addAvailability(
       dayOfWeek: 1,
@@ -75,7 +80,11 @@ void main() {
       'POST /api/tutors/me/publish',
       'POST /api/tutors/me/unpublish',
     ]);
-    expect(adapter.calls[2].body, {'displayName': 'Nikie', 'bio': 'Tutor bio'});
+    expect(adapter.calls[2].body, {
+      'displayName': 'Nikie',
+      'bio': 'Tutor bio',
+      'studyLevel': 'MASTER',
+    });
     expect(adapter.calls[3].body, {
       'subjectIds': ['subject-1'],
     });

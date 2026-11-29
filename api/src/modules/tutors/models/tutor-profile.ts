@@ -1,11 +1,13 @@
 import mongoose, { Schema, Types, type Model } from 'mongoose';
 
 export type TutorProfileStatus = 'DRAFT' | 'ACTIVE' | 'SUSPENDED';
+export type TutorStudyLevel = 'LICENCE' | 'MASTER' | 'DOCTORAT';
 
 export interface TutorProfileFields {
   userId: Types.ObjectId;
   displayName: string;
   bio: string;
+  studyLevel?: TutorStudyLevel;
   subjectIds: Types.ObjectId[];
   status: TutorProfileStatus;
   averageRating: number;
@@ -22,6 +24,7 @@ const tutorProfileSchema = new Schema<TutorProfileFields>(
     },
     displayName: { type: String, required: true, trim: true, maxlength: 120 },
     bio: { type: String, trim: true, maxlength: 5000, default: '' },
+    studyLevel: { type: String, enum: ['LICENCE', 'MASTER', 'DOCTORAT'] },
     subjectIds: [
       {
         type: Schema.Types.ObjectId,

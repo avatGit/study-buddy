@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../core/time/zoned_datetime.dart';
 import '../../auth/domain/study_user.dart' show StudyUser;
 import '../../sessions/data/api_interactions_repository.dart';
 import '../../sessions/domain/interaction_models.dart';
@@ -63,7 +64,8 @@ class _TutorProfilePageState extends State<TutorProfilePage> {
                     onPressed:
                         widget.interactions == null ||
                             widget.user == null ||
-                            state.profile!.subjects.isEmpty
+                            state.profile!.subjects.isEmpty ||
+                            state.profile!.availabilities.isEmpty
                         ? null
                         : () => _requestSession(state.profile!),
                     icon: const Icon(Icons.event_available_outlined),
@@ -113,15 +115,72 @@ class _TutorProfilePageState extends State<TutorProfilePage> {
     if (chosen == null || !mounted) {
       return;
     }
-    final tomorrow = DateTime.now().add(const Duration(days: 1));
-    final start = DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 10);
+    final firstDate = DateTime.now().add(const Duration(days: 1));
+    final date = await showDatePicker(
+      context: context,
+      initialDate: firstDate,
+      firstDate: firstDate,
+      lastDate: firstDate.add(const Duration(days: 90)),
+    );
+    if (date == null || !mounted) return;
+    final dayOfWeek = date.weekday % 7;
+    final slots = tutor.availabilities
+        .where((slot) => slot.dayOfWeek == dayOfWeek)
+        .toList();
+    if (slots.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Aucune disponibilité hebdomadaire ce jour-là.'),
+        ),
+      );
+      return;
+    }
+    final slot = slots.length == 1
+        ? slots.single
+        : await showDialog<TutorAvailability>(
+            context: context,
+            builder: (ctx) => SimpleDialog(
+              title: const Text('Choisis une disponibilité'),
+              children: slots
+                  .map(
+                    (item) => SimpleDialogOption(
+                      onPressed: () => Navigator.pop(ctx, item),
+                      child: Text(
+                        '${item.startTime}–${item.endTime} · ${item.timeZone}',
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          );
+    if (slot == null || !mounted) return;
+    final timeParts = slot.startTime.split(':').map(int.parse).toList();
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: timeParts[0], minute: timeParts[1]),
+    );
+    if (time == null || !mounted) return;
+    final start = utcDateTimeForZone(date, time, slot.timeZone);
+    final slotStart = _minutes(slot.startTime);
+    final slotEnd = _minutes(slot.endTime);
+    final selectedStart = time.hour * 60 + time.minute;
+    if (selectedStart < slotStart || selectedStart + 60 > slotEnd) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Choisis une heure qui laisse une heure complète dans la disponibilité.',
+          ),
+        ),
+      );
+      return;
+    }
     try {
       await widget.interactions!.createRequest(
         tutorProfileId: tutor.id,
         subjectId: chosen,
         startAt: start,
         endAt: start.add(const Duration(hours: 1)),
-        timeZone: 'Africa/Ouagadougou',
+        timeZone: slot.timeZone,
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -139,6 +198,11 @@ class _TutorProfilePageState extends State<TutorProfilePage> {
         );
       }
     }
+  }
+
+  int _minutes(String value) {
+    final parts = value.split(':').map(int.parse).toList();
+    return parts[0] * 60 + parts[1];
   }
 }
 
@@ -175,6 +239,8 @@ class TutorProfileContent extends StatelessWidget {
                 _universityLabel(tutor.universityId, universities),
                 textAlign: TextAlign.center,
               ),
+              if (tutor.studyLevel != null)
+                Text('Niveau d’étude · ${_studyLevelLabel(tutor.studyLevel!)}'),
               if (tutor.averageRating != null) ...[
                 const Divider(height: AppSpacing.xl),
                 Row(
@@ -306,6 +372,13 @@ String _dayName(int day) => const [
   'Vendredi',
   'Samedi',
 ][day];
+
+String _studyLevelLabel(String level) => switch (level) {
+  'LICENCE' => 'Licence',
+  'MASTER' => 'Master',
+  'DOCTORAT' => 'Doctorat',
+  _ => level,
+};
 
 String _universityLabel(String? id, List<UniversityOption> universities) {
   if (id == null) return 'Profil ouvert à tous les établissements';

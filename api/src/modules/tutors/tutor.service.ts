@@ -71,6 +71,7 @@ export async function saveOwnProfile(
       if (profile) {
         profile.displayName = input.displayName;
         profile.bio = input.bio;
+        if (input.studyLevel !== undefined) profile.studyLevel = input.studyLevel ?? undefined;
         await profile.save({ session });
       } else {
         created = true;
@@ -80,6 +81,7 @@ export async function saveOwnProfile(
               userId,
               displayName: input.displayName,
               bio: input.bio,
+              ...(input.studyLevel ? { studyLevel: input.studyLevel } : {}),
               subjectIds: [],
               status: 'DRAFT',
             },
@@ -275,7 +277,7 @@ export async function getPublicTutorProfile(
       .sort({ normalizedName: 1 })
       .lean(),
     RecurringAvailability.find({ tutorProfileId: profile._id })
-      .select('dayOfWeek startTime endTime timeZone')
+    .select('dayOfWeek startTime endTime timeZone')
       .sort({ dayOfWeek: 1, startTime: 1 })
       .lean(),
   ]);
@@ -284,6 +286,7 @@ export async function getPublicTutorProfile(
     id: profile._id.toString(),
     displayName: profile.displayName,
     bio: profile.bio,
+    studyLevel: profile.studyLevel ?? null,
     universityId: ownerUniversityId?.toString() ?? null,
     subjects: subjects.map((subject) => ({
       id: subject._id.toString(),
@@ -420,7 +423,7 @@ async function findOwnTutorProfile(userId: string, session?: mongoose.ClientSess
 }
 
 function ownProfileResponse(
-  profile: Pick<TutorProfileFields, 'displayName' | 'bio' | 'subjectIds' | 'status'> & {
+  profile: Pick<TutorProfileFields, 'displayName' | 'bio' | 'studyLevel' | 'subjectIds' | 'status'> & {
     _id: Types.ObjectId;
     userId: Types.ObjectId;
     createdAt?: Date;
@@ -432,6 +435,7 @@ function ownProfileResponse(
     id: profile._id.toString(),
     displayName: profile.displayName,
     bio: profile.bio,
+    studyLevel: profile.studyLevel ?? null,
     universityId: universityId?.toString() ?? null,
     subjectIds: profile.subjectIds.map((id) => id.toString()),
     status: profile.status,

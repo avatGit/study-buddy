@@ -7,34 +7,41 @@ import 'package:studybuddy_app/features/tutor_profile/presentation/tutor_profile
 import 'package:studybuddy_app/features/tutor_profile/presentation/tutor_profile_page.dart';
 
 void main() {
-  testWidgets('draft shows missing requirements and unavailable requests', (
-    tester,
-  ) async {
-    final cubit = TutorProfileCubit(MockTutorProfileRepository());
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
-        ),
-        home: Scaffold(
-          body: BlocProvider.value(
-            value: cubit,
-            child: const TutorProfileEditorPage(displayName: 'Nikie'),
+  testWidgets(
+    'draft shows missing publication requirements and saved study level',
+    (tester) async {
+      final cubit = TutorProfileCubit(MockTutorProfileRepository());
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
+          ),
+          home: Scaffold(
+            body: BlocProvider.value(
+              value: cubit,
+              child: const TutorProfileEditorPage(displayName: 'Nikie'),
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Profil en brouillon'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Demandes reçues'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Demandes reçues'), findsOneWidget);
-    expect(find.text('Bientôt disponible'), findsOneWidget);
-    await cubit.close();
-  });
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Profil en brouillon'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Niveau d’étude'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Niveau d’étude'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Pour publier, il manque :'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Pour publier, il manque :'), findsOneWidget);
+      expect(find.text('Demandes reçues'), findsNothing);
+      await cubit.close();
+    },
+  );
 
   testWidgets('suspended profile has no publish or hide action', (
     tester,

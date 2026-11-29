@@ -120,6 +120,51 @@ class NotificationRecord {
   );
 }
 
+class NotificationPageRecord {
+  const NotificationPageRecord({
+    required this.items,
+    required this.page,
+    required this.limit,
+    required this.total,
+  });
+  final List<NotificationRecord> items;
+  final int page;
+  final int limit;
+  final int total;
+}
+
+class ParticipantDisputeRecord {
+  const ParticipantDisputeRecord({
+    required this.id,
+    required this.sessionId,
+    required this.type,
+    required this.status,
+    required this.createdAt,
+    this.outcome,
+    this.resolvedAt,
+  });
+  final String id;
+  final String sessionId;
+  final String type;
+  final String status;
+  final DateTime createdAt;
+  final String? outcome;
+  final DateTime? resolvedAt;
+
+  factory ParticipantDisputeRecord.fromJson(Map json) =>
+      ParticipantDisputeRecord(
+        id: json['id'] as String,
+        sessionId: json['sessionId'] as String,
+        type: json['type'] as String,
+        status: json['status'] as String,
+        createdAt: DateTime.parse(json['createdAt'] as String),
+        outcome: json['outcome'] as String?,
+        resolvedAt: json['resolvedAt'] == null
+            ? null
+            : DateTime.parse(json['resolvedAt'] as String),
+      );
+}
+
 class TutorReviewRecord {
   const TutorReviewRecord({
     required this.id,

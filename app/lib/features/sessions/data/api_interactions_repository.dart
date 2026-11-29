@@ -44,6 +44,17 @@ class ApiInteractionsRepository {
     },
   );
 
+  Future<SessionRequestRecord> request(String id) async {
+    try {
+      final response = await _client.dio.get<Object?>(
+        '/api/session-requests/$id',
+      );
+      return SessionRequestRecord.fromJson(_map(response.data));
+    } on DioException catch (error) {
+      throw mapDioFailure(error);
+    }
+  }
+
   Future<SessionRecord> acceptRequest(String id) =>
       _sessionMutation('/api/session-requests/$id/accept');
   Future<SessionRequestRecord> rejectRequest(String id) =>
@@ -178,16 +189,34 @@ class ApiInteractionsRepository {
     }
   }
 
-  Future<List<NotificationRecord>> notifications({bool? read}) async {
+  Future<NotificationPageRecord> notifications({
+    bool? read,
+    int page = 1,
+  }) async {
     try {
       final response = await _client.dio.get<Object?>(
         '/api/notifications',
-        queryParameters: {'page': 1, 'limit': 100, 'read': ?read},
+        queryParameters: {'page': page, 'limit': 20, 'read': ?read},
       );
-      return _items(
-        response.data,
-        'notifications',
-      ).map(NotificationRecord.fromJson).toList(growable: false);
+      final body = _map(response.data);
+      return NotificationPageRecord(
+        items: _items(
+          body,
+          'notifications',
+        ).map(NotificationRecord.fromJson).toList(growable: false),
+        page: (body['page'] as num).toInt(),
+        limit: (body['limit'] as num).toInt(),
+        total: (body['total'] as num).toInt(),
+      );
+    } on DioException catch (error) {
+      throw mapDioFailure(error);
+    }
+  }
+
+  Future<ParticipantDisputeRecord> dispute(String id) async {
+    try {
+      final response = await _client.dio.get<Object?>('/api/disputes/$id');
+      return ParticipantDisputeRecord.fromJson(_map(response.data));
     } on DioException catch (error) {
       throw mapDioFailure(error);
     }

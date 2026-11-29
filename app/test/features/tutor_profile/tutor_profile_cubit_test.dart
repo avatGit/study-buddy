@@ -20,7 +20,12 @@ void main() {
     await cubit.load(displayName: 'Nikie');
     await cubit.publish();
     expect(cubit.state.failure?.kind, FailureKind.validation);
-    await cubit.saveProfile(displayName: 'Nikie', bio: 'Aide en maths');
+    await cubit.saveProfile(
+      displayName: 'Nikie',
+      bio: 'Aide en maths',
+      studyLevel: TutorStudyLevel.master,
+    );
+    expect(cubit.state.profile?.studyLevel, TutorStudyLevel.master);
     await cubit.saveSubjects(['math']);
     await cubit.addAvailability(
       dayOfWeek: 1,
@@ -61,7 +66,11 @@ void main() {
   test('invalid profile fields are mapped to their form fields', () async {
     final cubit = TutorProfileCubit(MockTutorProfileRepository());
     await cubit.load(displayName: 'Nikie');
-    await cubit.saveProfile(displayName: '', bio: 'x' * 5001);
+    await cubit.saveProfile(
+      displayName: '',
+      bio: 'x' * 5001,
+      studyLevel: TutorStudyLevel.licence,
+    );
     expect(
       cubit.state.failure?.fieldErrors.keys,
       containsAll(['displayName', 'bio']),

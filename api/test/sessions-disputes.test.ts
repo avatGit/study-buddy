@@ -415,6 +415,47 @@ describe('session lifecycle and admin disputes API', () => {
     expect(d3.body.priorSessionStatus).toBe('NO_SHOW_LEARNER');
   });
 
+  it('exposes a minimal dispute detail only to the session participants', async () => {
+    const f = await createSessionFixture({
+      startOffsetMs: -3 * 60 * 60 * 1000,
+      status: 'HELD',
+      completedAt: new Date(Date.now() - 60 * 60 * 1000),
+    });
+    const outsider = await createAccount('Outsider');
+    const opened = await request(app)
+      .post(`/api/sessions/${f.session._id.toString()}/disputes`)
+      .set('Authorization', `Bearer ${f.learner.token}`)
+      .send({ type: 'CONTEST_HELD', reason: 'private dispute details' });
+    expect(opened.status).toBe(201);
+
+    const learnerDetail = await request(app)
+      .get(`/api/disputes/${opened.body.id}`)
+      .set('Authorization', `Bearer ${f.learner.token}`);
+    expect(learnerDetail.status).toBe(200);
+    expect(learnerDetail.body).toMatchObject({
+      id: opened.body.id,
+      sessionId: f.session._id.toString(),
+      type: 'CONTEST_HELD',
+      status: 'OPEN',
+    });
+    expect(learnerDetail.body).not.toHaveProperty('reason');
+    expect(learnerDetail.body).not.toHaveProperty('resolution.rationale');
+
+    const tutorDetail = await request(app)
+      .get(`/api/disputes/${opened.body.id}`)
+      .set('Authorization', `Bearer ${f.tutor.token}`);
+    expect(tutorDetail.status).toBe(200);
+
+    const outsiderDetail = await request(app)
+      .get(`/api/disputes/${opened.body.id}`)
+      .set('Authorization', `Bearer ${outsider.token}`);
+    expect(outsiderDetail.status).toBe(404);
+    const missingDetail = await request(app)
+      .get(`/api/disputes/${new Types.ObjectId().toString()}`)
+      .set('Authorization', `Bearer ${outsider.token}`);
+    expect(missingDetail.status).toBe(404);
+  });
+
   it('enforces partial unique index on OPEN disputes while preserving resolved dispute history', async () => {
     const f = await createSessionFixture({
       startOffsetMs: -3 * 60 * 60 * 1000,

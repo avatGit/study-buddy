@@ -34,15 +34,13 @@ Feature flow: **Page/Widgets -> BLoC/Cubit -> Repository contract -> Repository 
 | -------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------ |
 | Authentication       | `AuthCubit`                                 | Register, login, restore session, refresh credentials, reload current user, logout.  |
 | Home                 | `HomeCubit`                                 | Load upcoming sessions, shortcuts and notification count from existing repositories. |
-| Tutor discovery      | `TutorSearchBloc`                           | Search, filters, pagination, retry and empty results.                                |
-| Public tutor profile | `TutorProfileCubit`                         | Load public tutor data, availability, reviews and aggregate rating.                  |
-| Tutor profile editor | `TutorProfileEditorBloc`                    | Edit draft, validate required fields, preview and publish/unpublish.                 |
-| Availability         | `AvailabilityBloc`                          | Read and edit weekly slots and date exceptions.                                      |
-| Requests             | `RequestsBloc`, `RequestDetailBloc`         | Lists, tutor decisions, counter-proposal, learner response and cancellation.         |
-| Sessions             | `SessionsBloc`, `SessionDetailBloc`         | Lists, details, cancellation, completion outcome and dispute flow.                   |
-| Reviews              | `ReviewSubmissionCubit`, `TutorReviewsBloc` | Submit eligible review and list public reviews.                                      |
-| Notifications        | `NotificationsBloc`                         | List own notifications, mark read and navigate to the related resource.              |
-| Admin disputes       | `AdminDisputesBloc`                         | Queue, inspect and resolve disputes if admin UI is in scope.                         |
+| Tutor discovery      | `TutorSearchCubit`                          | Search, filters, pagination, retry and empty results.                                |
+| Public tutor profile | `TutorProfileCubit`                         | Load public tutor data and availability; the page loads public reviews.              |
+| Tutor profile editor | `TutorProfileCubit`                         | Edit bio/study level/subjects/availability/exceptions, preview and publish/unpublish.|
+| Requests and sessions | `SessionsPage`, `ApiInteractionsRepository` | List requests/sessions and perform status-dependent request/session actions.         |
+| Reviews              | `SessionsPage`, `ApiInteractionsRepository` | Submit eligible learner reviews and list public tutor reviews.                       |
+| Notifications        | `NotificationsBloc`                         | Load/filter own notifications, optimistically mark read with rollback and deep-link.  |
+| Admin disputes       | Not in student app                          | Admin API supports dispute queue/detail/resolve; Flutter admin UI is not included.   |
 | Account              | `AccountCubit`                              | Account details and user-initiated logout.                                           |
 
 Avoid a global BLoC for unrelated feature state. Reuse shared auth/session state only for cross-cutting identity and token lifecycle.
@@ -59,7 +57,7 @@ Profile tab -> current-user profile, reload, and sign out
 Tutor profile -> nested Tutor Space -> Profile Editor -> Subjects -> Availability -> Preview -> Publish
 ```
 
-The only top-level destinations are **Home**, **Search**, **My Sessions**, and **Profile**. Other destinations are nested flows, not additional tabs. The current app implements the four-tab shell and onboarding/profile entry points; the unimplemented session, notification, tutor-editor, and nested detail screens remain future work. Tutor functions are enabled for a user who has a tutor profile. Navigation guards improve UX but do not replace API authorization. No admin destination is exposed in student authentication or navigation.
+The only top-level destinations are **Home**, **Search**, **My Sessions**, and **Profile**. Other destinations are nested flows, not additional tabs. The current app implements the four-tab shell, authentication, tutor discovery/profile, tutor profile editor, requests, sessions, reviews, disputes, and notification inbox. Notification links route to their request/session context; participant dispute detail uses `GET /api/disputes/:id`. Tutor functions are enabled for a user who has a tutor profile. Navigation guards improve UX but do not replace API authorization. No admin destination is exposed in student authentication or navigation.
 
 ## API integration
 
@@ -75,7 +73,7 @@ Map the backend error envelope `{ error: { code, message, status, details } }` i
 
 Every network-backed screen defines loading, content, empty, and failure states. Forms preserve values after recoverable errors, disable duplicate submissions while a request is pending, show field errors for validation and a clear retry action for transient failures. Render actions from the backend resource status and current actor. Update UI only after a successful response, except deliberate optimistic changes that can be rolled back.
 
-Cache the main tutor search list with explicit invalidation after filter changes and relevant updates. Do not cache private requests, disputes or notifications beyond the user's session unless the team defines secure invalidation. Provide accessible labels, readable contrast, keyboard support and responsive layouts for common student phones.
+Cache the main session list for a short, explicit TTL and invalidate it after successful session mutations. Do not persist private requests, disputes or notifications outside the active user's session. Notification filters are sent to the API and the paginated inbox loads additional pages from the server. Disable duplicate mutations while requests are in flight; status and ownership checks remain authoritative on the backend. Provide accessible labels, readable contrast, keyboard support and responsive layouts for common student phones.
 
 ## Core endpoint integration map
 
@@ -83,9 +81,13 @@ Cache the main tutor search list with explicit invalidation after filter changes
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Auth/onboarding      | `POST /api/auth/register`, `/login`, `/refresh`, `/logout`; public `GET /api/universities`; authenticated `GET /api/users/me`                                     |
 | Tutor search/profile | `GET /api/subjects`, `GET /api/tutors`, `GET /api/tutors/:id`                                                                                                      |
-| Tutor profile setup  | `/api/tutors/me/profile`, `/subjects`, `/availabilities`, `/exceptions`, `/publish`, `/unpublish`                                                                  |
+| Tutor profile setup  | `/api/tutors/me/profile`, `/subjects`, `/availabilities`, `/exceptions`, `/publish`, `/unpublish`; `studyLevel` persists as `LICENCE`, `MASTER`, or `DOCTORAT` |
+| Requests             | `/api/session-requests` list/create and participant actions for accept, reject, counter-propose, accept counter-proposal, and cancel                          |
+| Sessions and disputes | `/api/sessions` list/detail/cancel/complete/open dispute; `GET /api/disputes/:id` participant detail                                                        |
+| Reviews              | `/api/sessions/:id/reviews`, `GET /api/tutors/:id/reviews`                                                                                                      |
+| Notifications         | `GET /api/notifications`, `PATCH /api/notifications/:id/read`; paginated and read-filtered inbox                                                               |
 
-The following V1 endpoint groups remain planned and are not implemented API routes: `/api/session-requests`, `/api/sessions`, `/api/notifications`, tutor reviews, and `/api/admin/*`. The mounted API route inventory and exact contracts are in [`api/openapi.yaml`](../api/openapi.yaml). Availability GET/PATCH/exception DELETE and own-profile GET routes are implemented; use the OpenAPI specification rather than this feature roadmap for the current request/response contract.
+Implemented student endpoints are documented in [`api/openapi.yaml`](../api/openapi.yaml). The administrative dispute queue and resolution API is implemented, but an admin Flutter dashboard is not part of the student app. Tutor administrative moderation remains planned; do not treat `/api/admin/tutors/*` as available. The client never sends dispute reason or account details in notification links or notification DTOs.
 
 Use generated or hand-maintained typed DTOs aligned with the API specification.
 

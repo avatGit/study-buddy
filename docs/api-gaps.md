@@ -1,6 +1,6 @@
-# API gaps for the Flutter tutor profile
+# API and Flutter status for issues #25 and #26
 
-This issue-specific note records only gaps affecting Flutter issue #26. The routes below were checked against both `api/openapi.yaml` and the mounted handlers/services. OpenAPI documents `GET/PUT /api/tutors/me/profile`, `PUT /api/tutors/me/subjects`, weekly availability CRUD, exception CRUD, `POST /api/tutors/me/publish` and `POST /api/tutors/me/unpublish` (`api/openapi.yaml:384-818`). Runtime mounts `/api/tutors` and `/api/subjects` (`api/src/app.ts:35-36`) and registers the owner routes (`api/src/modules/tutors/tutor.routes.ts:24-42`).
+This note records the API contract and implementation status for Flutter issues #25 and #26. Verify exact paths and schemas in [`api/openapi.yaml`](../api/openapi.yaml), and mounted behavior in `api/src/app.ts` and the module routes/services.
 
 ## Existing contract and runtime
 
@@ -16,22 +16,15 @@ This issue-specific note records only gaps affecting Flutter issue #26. The rout
 
 | Gap | Smallest proposal for Dan | State |
 |---|---|---|
-| “Study level” shown during tutor setup is absent from `TutorProfile`, OpenAPI profile schema and profile write schema. | Confirm whether to add an enum/string field, allowed values and response/write behavior. Until decided, the API client must not send it or claim it was saved. | **ABSENT** |
-| Recurring availability designs show `validFrom`/`validUntil`; API accepts only weekday, local start/end and timezone. | Confirm whether recurring windows are indefinite in V1. If not, add optional dates with clear inclusive/exclusive semantics and update validation/docs. | **ABSENT** |
-| Exception design shows a user-entered reason; API has no `reason` property in schemas or model. | Confirm if reason is required/optional and add it to request/response/model if approved. | **ABSENT** |
-| Owner has no route to view/manage administrative suspension details or request reinstatement. Existing profile GET returns status, but no admin action routes are defined in this issue’s contract. | Keep the suspended state informational and owner actions disabled; decide administrative workflow separately. | **EXISTS but incomplete** |
+| Study level used by tutor setup. | `TutorProfile.studyLevel` is optional/null for legacy profiles and accepts `LICENCE`, `MASTER`, or `DOCTORAT` in profile writes and responses. Flutter sends it when saving the profile; it is descriptive only and is not a publication requirement or credential verification. | **IMPLEMENTED** |
+| Recurring availability has no `validFrom`/`validUntil`. | Issue #26 covers recurring weekly availability and date-specific exceptions, but does not require date-bounded recurring windows. The API continues to accept weekday, local start/end and time zone. | **OUT OF SCOPE FOR #26** |
+| Availability exceptions have no user-entered reason field. | Issue #26 requires date/time exceptions; a reason field is not in the issue acceptance criteria. The API represents `BLOCK_DAY` and `BLOCK_TIME`. | **OUT OF SCOPE FOR #26** |
+| Owners cannot inspect administrative suspension rationale or request reinstatement. | The owner profile exposes `SUSPENDED` and disables editing/publication. Admin moderation and appeal workflow is outside issue #26; tutor moderation routes remain planned. | **OUT OF SCOPE** |
 
-No fields or routes above the “Missing” table are sent by the Flutter API implementation. These proposals require Dan/team confirmation before being treated as API behavior.
+The implemented profile editor supports bio, saved study level, subjects, weekly availability, dated exceptions, publication preview/confirmation, and DRAFT/ACTIVE/SUSPENDED states. The study-level enum is documented in `api/openapi.yaml` and `docs/backend-architecture.md`.
 
-## V2 decision: requests, sessions, reviews, disputes, notifications and administration
+## Issue #25 status: session interactions
 
-The team deferred Flutter issue #25 to **V2** because its API routes are not present in `api/openapi.yaml` or the runtime mounted by `api/src/app.ts`. No request, session, review, dispute, in-app notification or administration workflow is implemented in the V1 Flutter app. The app uses a shared “Bientôt disponible” screen or disabled buttons only; it defines no repositories, Cubits or mock data for these journeys. Method, request/response bodies and business errors are intentionally unspecified until the V2 API contract exists.
+The request, session, review, dispute, participant dispute-detail and notification endpoints are implemented in the API and consumed by the Flutter app. See [`api/openapi.yaml`](../api/openapi.yaml) for request/response DTOs and [`frontend-architecture.md`](frontend-architecture.md) for the client integration map. The ADMIN dispute queue/detail/resolve API is implemented; a Flutter admin dashboard and tutor moderation endpoints are not part of these issues.
 
-| Area | State in OpenAPI | State in API runtime | V1 frontend |
-|---|---|---|---|
-| Requests and counter-proposals | ABSENT | ABSENT | V2 |
-| Sessions, cancellation and outcomes | ABSENT | ABSENT | V2 |
-| Reviews and review listing | ABSENT | ABSENT | V2 |
-| Disputes and administrative resolution | ABSENT | ABSENT | V2 |
-| In-app notification inbox and read state | ABSENT | ABSENT | V2 |
-| Administration screens/actions | ABSENT | ABSENT | V2 |
+The frontend presents status-dependent request and session actions, gates reviews to the assigned learner for eligible HELD sessions, supports learner dispute reporting, and displays paginated notifications with recipient read-state controls. Notification and dispute DTOs expose only minimal references needed by participants; administrative dispute data remains confined to ADMIN endpoints.

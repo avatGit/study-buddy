@@ -2,6 +2,29 @@ import '../../tutor_search/domain/tutor.dart';
 
 enum TutorProfileStatus { draft, active, suspended }
 
+enum TutorStudyLevel { licence, master, doctorat }
+
+String tutorStudyLevelLabel(TutorStudyLevel level) => switch (level) {
+  TutorStudyLevel.licence => 'Licence',
+  TutorStudyLevel.master => 'Master',
+  TutorStudyLevel.doctorat => 'Doctorat',
+};
+
+extension TutorStudyLevelWire on TutorStudyLevel {
+  String get wireValue => switch (this) {
+    TutorStudyLevel.licence => 'LICENCE',
+    TutorStudyLevel.master => 'MASTER',
+    TutorStudyLevel.doctorat => 'DOCTORAT',
+  };
+
+  static TutorStudyLevel? parse(Object? value) => switch (value) {
+    'LICENCE' => TutorStudyLevel.licence,
+    'MASTER' => TutorStudyLevel.master,
+    'DOCTORAT' => TutorStudyLevel.doctorat,
+    _ => null,
+  };
+}
+
 extension TutorProfileStatusWire on TutorProfileStatus {
   String get wireValue => switch (this) {
     TutorProfileStatus.draft => 'DRAFT',
@@ -23,6 +46,7 @@ class OwnedTutorProfile {
     required this.bio,
     required this.subjectIds,
     required this.status,
+    this.studyLevel,
     this.universityId,
   });
 
@@ -32,6 +56,7 @@ class OwnedTutorProfile {
   final String? universityId;
   final List<String> subjectIds;
   final TutorProfileStatus status;
+  final TutorStudyLevel? studyLevel;
 
   List<String> get missingRequirements => [
     if (bio.trim().isEmpty) 'Une biographie',
@@ -80,6 +105,7 @@ abstract interface class TutorProfileRepository {
   Future<OwnedTutorProfile> saveProfile({
     required String displayName,
     required String bio,
+    required TutorStudyLevel studyLevel,
     String? universityId,
   });
   Future<OwnedTutorProfile> saveSubjects(List<String> subjectIds);

@@ -140,6 +140,14 @@ GoRouter createAppRouter(
           builder: (context, state) =>
               NotificationCenterPage(repository: interactions),
         ),
+      if (interactions != null)
+        GoRoute(
+          path: '/disputes/:id',
+          builder: (context, state) => ParticipantDisputePage(
+            disputeId: state.pathParameters['id']!,
+            repository: interactions,
+          ),
+        ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             MainShell(navigationShell: navigationShell),

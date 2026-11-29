@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/time/zoned_datetime.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../shared/widgets/app_states.dart';
@@ -27,6 +28,7 @@ class _SessionsPageState extends State<SessionsPage> {
   late Future<_SessionData> _load;
   int _filter = 0;
   bool _openedResource = false;
+  bool _working = false;
 
   @override
   void initState() {
@@ -61,11 +63,16 @@ class _SessionsPageState extends State<SessionsPage> {
       final data = snapshot.data!;
       if (!_openedResource && widget.resourceId != null) {
         _openedResource = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
           if (!mounted) return;
-          final session = data.sessions
+          var session = data.sessions
               .where((item) => item.id == widget.resourceId)
               .firstOrNull;
+          if (session == null && widget.resourceType == 'SESSION') {
+            try {
+              session = await widget.repository.session(widget.resourceId!);
+            } catch (_) {}
+          }
           final sessionToOpen =
               session ??
               (widget.resourceType == 'DISPUTE'
@@ -78,30 +85,27 @@ class _SessionsPageState extends State<SessionsPage> {
             _sessionActions(sessionToOpen);
             return;
           }
-          final request = [
+          var request = [
             ...data.asLearner,
             ...data.asTutor,
           ].where((item) => item.id == widget.resourceId).firstOrNull;
+          if (request == null && widget.resourceType == 'SESSION_REQUEST') {
+            try {
+              request = await widget.repository.request(widget.resourceId!);
+            } catch (_) {}
+          }
           if (request != null) {
-            setState(
-              () => _filter = widget.resourceType == 'SESSION_REQUEST' ? 0 : 1,
-            );
-            showDialog<void>(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: Text('Demande · ${request.status}'),
-                content: Text(
-                  '${request.startAt.toLocal()} – ${request.endAt.toLocal()}',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Fermer'),
-                  ),
-                ],
-              ),
-            );
+            final tutorView =
+                data.asTutor.any((item) => item.id == request!.id) ||
+                (!data.asLearner.any((item) => item.id == request!.id) &&
+                    await widget.repository.ownsTutorProfile(
+                      request.tutorProfileId,
+                    ));
+            if (!mounted) return;
+            setState(() => _filter = tutorView ? 1 : 0);
+            _showRequestDetail(request, tutorView);
           } else {
+            if (!context.mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text('Cette ressource n’est plus disponible.'),
@@ -168,43 +172,58 @@ class _SessionsPageState extends State<SessionsPage> {
             'Demande · ${request.status}',
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          Text('${request.startAt.toLocal()} – ${request.endAt.toLocal()}'),
+          Text(
+            '${dateTimeInZone(request.startAt, request.timeZone)} – ${dateTimeInZone(request.endAt, request.timeZone)} · ${request.timeZone}',
+          ),
           if (request.counterStartAt != null)
             Text(
-              'Contre-proposition · ${request.counterStartAt!.toLocal()} – ${request.counterEndAt!.toLocal()}',
+              'Contre-proposition · ${dateTimeInZone(request.counterStartAt!, request.timeZone)} – ${dateTimeInZone(request.counterEndAt!, request.timeZone)} · ${request.timeZone}',
             ),
           Wrap(
             spacing: 8,
             children: [
               if (tutorView && request.status == 'PENDING') ...[
                 TextButton(
-                  onPressed: () =>
-                      _act(() => widget.repository.acceptRequest(request.id)),
+                  onPressed: _working
+                      ? null
+                      : () => _act(
+                          () => widget.repository.acceptRequest(request.id),
+                        ),
                   child: const Text('Accepter'),
                 ),
                 TextButton(
-                  onPressed: () =>
-                      _act(() => widget.repository.rejectRequest(request.id)),
+                  onPressed: _working
+                      ? null
+                      : () => _act(
+                          () => widget.repository.rejectRequest(request.id),
+                        ),
                   child: const Text('Refuser'),
                 ),
                 TextButton(
-                  onPressed: () => _counter(request),
+                  onPressed: _working ? null : () => _counter(request),
                   child: const Text('Proposer un autre horaire'),
                 ),
               ],
               if (!tutorView && request.status == 'COUNTER_PROPOSED')
                 TextButton(
-                  onPressed: () => _act(
-                    () => widget.repository.acceptCounterProposal(request.id),
-                  ),
+                  onPressed: _working
+                      ? null
+                      : () => _act(
+                          () => widget.repository.acceptCounterProposal(
+                            request.id,
+                          ),
+                        ),
                   child: const Text('Accepter la proposition'),
                 ),
-              if (!tutorView && request.status == 'PENDING' ||
-                  tutorView && request.status == 'PENDING' ||
-                  request.status == 'COUNTER_PROPOSED')
+              if (!tutorView &&
+                  (request.status == 'PENDING' ||
+                      request.status == 'COUNTER_PROPOSED'))
                 TextButton(
-                  onPressed: () =>
-                      _act(() => widget.repository.cancelRequest(request.id)),
+                  onPressed: _working
+                      ? null
+                      : () => _act(
+                          () => widget.repository.cancelRequest(request.id),
+                        ),
                   child: const Text('Annuler'),
                 ),
             ],
@@ -214,11 +233,84 @@ class _SessionsPageState extends State<SessionsPage> {
     ),
   );
 
+  Future<void> _showRequestDetail(
+    SessionRequestRecord request,
+    bool tutorView,
+  ) => showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('Demande · ${request.status}'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${dateTimeInZone(request.startAt, request.timeZone)} – ${dateTimeInZone(request.endAt, request.timeZone)} · ${request.timeZone}',
+          ),
+          if (request.counterStartAt != null)
+            Text(
+              'Contre-proposition · ${dateTimeInZone(request.counterStartAt!, request.timeZone)} – ${dateTimeInZone(request.counterEndAt!, request.timeZone)} · ${request.timeZone}',
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Fermer'),
+        ),
+        if (tutorView && request.status == 'PENDING') ...[
+          TextButton(
+            onPressed: _working
+                ? null
+                : () {
+                    Navigator.pop(ctx);
+                    _act(() => widget.repository.acceptRequest(request.id));
+                  },
+            child: const Text('Accepter'),
+          ),
+          TextButton(
+            onPressed: _working
+                ? null
+                : () {
+                    Navigator.pop(ctx);
+                    _act(() => widget.repository.rejectRequest(request.id));
+                  },
+            child: const Text('Refuser'),
+          ),
+        ],
+        if (!tutorView && request.status == 'COUNTER_PROPOSED')
+          TextButton(
+            onPressed: _working
+                ? null
+                : () {
+                    Navigator.pop(ctx);
+                    _act(
+                      () => widget.repository.acceptCounterProposal(request.id),
+                    );
+                  },
+            child: const Text('Accepter la proposition'),
+          ),
+        if (!tutorView &&
+            (request.status == 'PENDING' ||
+                request.status == 'COUNTER_PROPOSED'))
+          TextButton(
+            onPressed: _working
+                ? null
+                : () {
+                    Navigator.pop(ctx);
+                    _act(() => widget.repository.cancelRequest(request.id));
+                  },
+            child: const Text('Annuler'),
+          ),
+      ],
+    ),
+  );
+
   Widget _sessionCard(SessionRecord session) => Card(
     child: ListTile(
       title: Text('Séance · ${sessionStatusLabel(session.status)}'),
       subtitle: Text(
-        '${session.startAt.toLocal()} – ${session.endAt.toLocal()}',
+        '${dateTimeInZone(session.startAt, session.timeZone)} – ${dateTimeInZone(session.endAt, session.timeZone)} · ${session.timeZone}',
       ),
       onTap: () => _sessionActions(session),
       trailing: const Icon(Icons.chevron_right),
@@ -226,6 +318,8 @@ class _SessionsPageState extends State<SessionsPage> {
   );
 
   Future<void> _act(Future<Object?> Function() action) async {
+    if (_working) return;
+    setState(() => _working = true);
     try {
       await action();
       _refresh();
@@ -235,16 +329,33 @@ class _SessionsPageState extends State<SessionsPage> {
           const SnackBar(content: Text('Action impossible. Réessaie.')),
         );
       }
+    } finally {
+      if (mounted) setState(() => _working = false);
     }
   }
 
   Future<void> _counter(SessionRequestRecord request) async {
-    final now = DateTime.now().add(const Duration(days: 1));
+    final initial = dateTimeInZone(request.startAt, request.timeZone);
+    final firstDate = DateTime.now().add(const Duration(days: 1));
+    final date = await showDatePicker(
+      context: context,
+      initialDate: initial.isAfter(firstDate) ? initial : firstDate,
+      firstDate: firstDate,
+      lastDate: firstDate.add(const Duration(days: 90)),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+    );
+    if (time == null || !mounted) return;
+    final startAt = utcDateTimeForZone(date, time, request.timeZone);
+    final duration = request.endAt.difference(request.startAt);
     await _act(
       () => widget.repository.counterPropose(
         request.id,
-        startAt: now,
-        endAt: now.add(const Duration(hours: 1)),
+        startAt: startAt,
+        endAt: startAt.add(duration),
         timeZone: request.timeZone,
       ),
     );
@@ -264,12 +375,15 @@ class _SessionsPageState extends State<SessionsPage> {
             ListTile(
               title: Text('Séance · ${sessionStatusLabel(session.status)}'),
             ),
-            if (session.status == 'UPCOMING')
+            if (session.status == 'UPCOMING' &&
+                DateTime.now().isBefore(session.endAt))
               ListTile(
                 title: const Text('Annuler'),
                 onTap: () => Navigator.pop(ctx, 'cancel'),
               ),
-            if (isTutor && session.status == 'UPCOMING') ...[
+            if (isTutor &&
+                session.status == 'UPCOMING' &&
+                DateTime.now().isAfter(session.endAt)) ...[
               ListTile(
                 title: const Text('Confirmer comme effectuée'),
                 onTap: () => Navigator.pop(ctx, 'held'),
@@ -285,11 +399,10 @@ class _SessionsPageState extends State<SessionsPage> {
                 onTap: () => Navigator.pop(ctx, 'review'),
               ),
             if (!isTutor &&
-                [
-                  'UPCOMING',
-                  'HELD',
-                  'NO_SHOW_LEARNER',
-                ].contains(session.status))
+                (session.status == 'HELD' ||
+                    session.status == 'NO_SHOW_LEARNER' ||
+                    (session.status == 'UPCOMING' &&
+                        DateTime.now().isAfter(session.endAt))))
               ListTile(
                 title: const Text('Ouvrir un litige'),
                 onTap: () => Navigator.pop(ctx, 'dispute'),
@@ -302,12 +415,7 @@ class _SessionsPageState extends State<SessionsPage> {
       return;
     }
     if (result == 'cancel') {
-      await _act(
-        () => widget.repository.cancelSession(
-          session.id,
-          'Annulation depuis l’application',
-        ),
-      );
+      await _cancelSession(session);
     }
     if (result == 'held' && isTutor) {
       await _act(() => widget.repository.completeSession(session.id, 'HELD'));
@@ -322,6 +430,39 @@ class _SessionsPageState extends State<SessionsPage> {
     }
     if (result == 'review' && canReviewSession(session, widget.user)) {
       await _review(session);
+    }
+  }
+
+  Future<void> _cancelSession(SessionRecord session) async {
+    final reason = TextEditingController();
+    final value = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Annuler la séance'),
+        content: TextField(
+          controller: reason,
+          maxLength: 500,
+          decoration: const InputDecoration(labelText: 'Motif obligatoire'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Retour'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (reason.text.trim().isNotEmpty) {
+                Navigator.pop(ctx, reason.text.trim());
+              }
+            },
+            child: const Text('Annuler la séance'),
+          ),
+        ],
+      ),
+    );
+    reason.dispose();
+    if (value != null) {
+      await _act(() => widget.repository.cancelSession(session.id, value));
     }
   }
 
