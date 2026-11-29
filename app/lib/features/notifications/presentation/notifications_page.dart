@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/widgets/app_states.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../sessions/data/api_interactions_repository.dart';
 import '../../sessions/domain/interaction_models.dart';
 
@@ -31,80 +32,95 @@ class _NotificationsPageState extends State<NotificationCenterPage> {
     value: _bloc,
     child: Scaffold(
       appBar: AppBar(title: const Text('Notifications')),
-      body: Column(
-        children: [
-          SegmentedButton<bool?>(
-            segments: const [
-              ButtonSegment(value: null, label: Text('Toutes')),
-              ButtonSegment(value: false, label: Text('Non lues')),
-              ButtonSegment(value: true, label: Text('Lues')),
-            ],
-            selected: {_filter},
-            onSelectionChanged: (value) {
-              setState(() => _filter = value.first);
-              _bloc.add(LoadNotifications(read: value.first));
-            },
-          ),
-          Expanded(
-            child: BlocBuilder<NotificationsBloc, NotificationState>(
-              builder: (context, state) {
-                if (state.loading && state.items.isEmpty) {
-                  return const LoadingView();
-                }
-                if (state.error && state.items.isEmpty) {
-                  return ErrorView(
-                    message: 'Impossible de charger les notifications.',
-                    onRetry: () => _bloc.add(LoadNotifications(read: _filter)),
-                  );
-                }
-                final items = state.items;
-                if (items.isEmpty) {
-                  return const EmptyView(message: 'Aucune notification.');
-                }
-                return ListView(
+      body: SafeArea(
+        top: false,
+        child: ResponsiveContent(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                child: Wrap(
+                  spacing: AppSpacing.sm,
                   children: [
-                    ...items.map(
-                      (item) => ListTile(
-                        leading: Icon(
-                          item.readAt == null
-                              ? Icons.notifications_active_outlined
-                              : Icons.notifications_none,
-                        ),
-                        title: Text(_title(item.type)),
-                        subtitle: Text(item.createdAt.toLocal().toString()),
-                        onTap: () {
-                          _bloc.add(ReadNotification(item.id));
-                          // The V1 participant API exposes sessions and requests as the relevant resource queue.
-                          if (item.resourceType == 'DISPUTE') {
-                            context.go('/disputes/${item.resourceId}');
-                          } else {
-                            context.go(
-                              '/sessions?resourceType=${item.resourceType}&resourceId=${item.resourceId}',
-                            );
-                          }
+                    for (final (value, label) in const [
+                      (null, 'Toutes'),
+                      (false, 'Non lues'),
+                      (true, 'Lues'),
+                    ])
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: _filter == value,
+                        onSelected: (_) {
+                          setState(() => _filter = value);
+                          _bloc.add(LoadNotifications(read: value));
                         },
                       ),
-                    ),
-                    if (state.items.length < state.total)
-                      ListTile(
-                        title: Text(
-                          state.loading ? 'Chargement…' : 'Charger plus',
-                        ),
-                        onTap: state.loading
-                            ? null
-                            : () => _bloc.add(
-                                LoadNotifications(
-                                  read: _filter,
-                                  page: state.page + 1,
-                                ),
-                              ),
-                      ),
                   ],
-                );
-              },
-            ),
+                ),
+              ),
+              Expanded(
+                child: BlocBuilder<NotificationsBloc, NotificationState>(
+                  builder: (context, state) {
+                    if (state.loading && state.items.isEmpty) {
+                      return const LoadingView();
+                    }
+                    if (state.error && state.items.isEmpty) {
+                      return ErrorView(
+                        message: 'Impossible de charger les notifications.',
+                        onRetry: () =>
+                            _bloc.add(LoadNotifications(read: _filter)),
+                      );
+                    }
+                    final items = state.items;
+                    if (items.isEmpty) {
+                      return const EmptyView(message: 'Aucune notification.');
+                    }
+                    return ListView(
+                      children: [
+                        ...items.map(
+                          (item) => ListTile(
+                            leading: Icon(
+                              item.readAt == null
+                                  ? Icons.notifications_active_outlined
+                                  : Icons.notifications_none,
+                            ),
+                            title: Text(_title(item.type)),
+                            subtitle: Text(item.createdAt.toLocal().toString()),
+                            onTap: () {
+                              _bloc.add(ReadNotification(item.id));
+                              // The V1 participant API exposes sessions and requests as the relevant resource queue.
+                              if (item.resourceType == 'DISPUTE') {
+                                context.go('/disputes/${item.resourceId}');
+                              } else {
+                                context.go(
+                                  '/sessions?resourceType=${item.resourceType}&resourceId=${item.resourceId}',
+                                );
+                              }
+                            },
+                          ),
+                        ),
+                        if (state.items.length < state.total)
+                          ListTile(
+                            title: Text(
+                              state.loading ? 'Chargement…' : 'Charger plus',
+                            ),
+                            onTap: state.loading
+                                ? null
+                                : () => _bloc.add(
+                                    LoadNotifications(
+                                      read: _filter,
+                                      page: state.page + 1,
+                                    ),
+                                  ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     ),
   );
@@ -141,48 +157,55 @@ class _ParticipantDisputePageState extends State<ParticipantDisputePage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Litige')),
-    body: FutureBuilder<ParticipantDisputeRecord>(
-      future: _load,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const LoadingView();
-        }
-        if (snapshot.hasError) {
-          return ErrorView(
-            message: 'Ce litige est indisponible ou ne t’est pas accessible.',
-            onRetry: () => setState(
-              () => _load = widget.repository.dispute(widget.disputeId),
-            ),
-          );
-        }
-        final dispute = snapshot.data!;
-        return ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            Text(
-              'Statut · ${dispute.status}',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
-            Text('Type · ${_disputeType(dispute.type)}'),
-            Text('Ouvert le · ${dispute.createdAt.toLocal()}'),
-            if (dispute.outcome != null) Text('Résultat · ${dispute.outcome}'),
-            if (dispute.resolvedAt != null)
-              Text('Résolu le · ${dispute.resolvedAt!.toLocal()}'),
-            const SizedBox(height: 16),
-            const Text(
-              'Les détails privés du signalement et les notes d’administration ne sont pas affichés ici.',
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () => context.go(
-                '/sessions?resourceType=SESSION&resourceId=${dispute.sessionId}',
-              ),
-              child: const Text('Ouvrir la séance'),
-            ),
-          ],
-        );
-      },
+    body: SafeArea(
+      top: false,
+      child: ResponsiveContent(
+        child: FutureBuilder<ParticipantDisputeRecord>(
+          future: _load,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const LoadingView();
+            }
+            if (snapshot.hasError) {
+              return ErrorView(
+                message:
+                    'Ce litige est indisponible ou ne t’est pas accessible.',
+                onRetry: () => setState(
+                  () => _load = widget.repository.dispute(widget.disputeId),
+                ),
+              );
+            }
+            final dispute = snapshot.data!;
+            return ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                Text(
+                  'Statut · ${dispute.status}',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 12),
+                Text('Type · ${_disputeType(dispute.type)}'),
+                Text('Ouvert le · ${dispute.createdAt.toLocal()}'),
+                if (dispute.outcome != null)
+                  Text('Résultat · ${dispute.outcome}'),
+                if (dispute.resolvedAt != null)
+                  Text('Résolu le · ${dispute.resolvedAt!.toLocal()}'),
+                const SizedBox(height: 16),
+                const Text(
+                  'Les détails privés du signalement et les notes d’administration ne sont pas affichés ici.',
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => context.go(
+                    '/sessions?resourceType=SESSION&resourceId=${dispute.sessionId}',
+                  ),
+                  child: const Text('Ouvrir la séance'),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
     ),
   );
 

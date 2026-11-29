@@ -2,7 +2,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/errors/app_failure.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/app_button.dart';
@@ -76,25 +75,28 @@ class _AuthPageState extends State<AuthPage> {
               AppSpacing.pageMargin,
               AppSpacing.lg,
             ),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: constraints.maxHeight - AppSpacing.xl,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildBrand(),
-                  if (_mode == _AuthMode.signIn) ...[
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight - AppSpacing.xl,
+                  maxWidth: AppSpacing.formMaxWidth,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildBrand(context),
+                    if (_mode == _AuthMode.signIn) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      _buildWelcomeCard(context),
+                      const SizedBox(height: AppSpacing.md),
+                      _buildBenefitRow(),
+                    ],
                     const SizedBox(height: AppSpacing.lg),
-                    _buildWelcomeCard(),
-                    const SizedBox(height: AppSpacing.md),
-                    _buildBenefitRow(),
+                    _buildFormCard(context),
+                    const SizedBox(height: AppSpacing.section),
+                    _buildFooter(context),
                   ],
-                  const SizedBox(height: AppSpacing.lg),
-                  _buildFormCard(context),
-                  const SizedBox(height: AppSpacing.section),
-                  _buildFooter(context),
-                ],
+                ),
               ),
             ),
           ),
@@ -103,7 +105,10 @@ class _AuthPageState extends State<AuthPage> {
     ),
   );
 
-  Widget _buildBrand() => Row(
+  Widget _buildBrand(BuildContext context) => Wrap(
+    spacing: AppSpacing.sm,
+    runSpacing: AppSpacing.sm,
+    crossAxisAlignment: WrapCrossAlignment.center,
     children: [
       Image.asset(
         'assets/branding/study-buddy-icon.png',
@@ -113,29 +118,33 @@ class _AuthPageState extends State<AuthPage> {
       ),
       const SizedBox(width: AppSpacing.sm),
       const Text('StudyBuddy', style: AppTypography.titleLarge),
-      const Spacer(),
       Container(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
           vertical: AppSpacing.xs,
         ),
         decoration: BoxDecoration(
-          color: AppColors.surfaceContainerLow,
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(AppRadii.full),
-          border: Border.all(color: AppColors.outlineVariant),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
         ),
         child: const Text('Tutorat étudiant', style: AppTypography.bodySmall),
       ),
     ],
   );
 
-  Widget _buildWelcomeCard() => Container(
+  Widget _buildWelcomeCard(BuildContext context) => Container(
     padding: const EdgeInsets.all(AppSpacing.lg),
     decoration: BoxDecoration(
-      gradient: const LinearGradient(
+      gradient: LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [AppColors.primaryContainer, AppColors.inverseSurface],
+        colors: [
+          Theme.of(context).colorScheme.primaryContainer,
+          Theme.of(context).colorScheme.inverseSurface,
+        ],
       ),
       borderRadius: BorderRadius.circular(AppRadii.xl),
     ),
@@ -144,12 +153,16 @@ class _AuthPageState extends State<AuthPage> {
       children: [
         Text(
           'Apprends ensemble, à ton rythme.',
-          style: AppTypography.headlineMedium.copyWith(color: Colors.white),
+          style: AppTypography.headlineMedium.copyWith(
+            color: Theme.of(context).colorScheme.onPrimaryContainer,
+          ),
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
           'Un compte pour demander de l’aide ou proposer du tutorat.',
-          style: AppTypography.bodySmall.copyWith(color: Colors.white),
+          style: AppTypography.bodySmall.copyWith(
+            color: Theme.of(context).colorScheme.onInverseSurface,
+          ),
         ),
       ],
     ),
@@ -177,9 +190,9 @@ class _AuthPageState extends State<AuthPage> {
   Widget _buildFormCard(BuildContext context) => Container(
     padding: const EdgeInsets.all(AppSpacing.lg),
     decoration: BoxDecoration(
-      color: AppColors.surfaceContainerLowest,
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
       borderRadius: BorderRadius.circular(AppRadii.xl),
-      border: Border.all(color: AppColors.outlineVariant),
+      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
     ),
     child: Form(
       key: _formKey,
@@ -389,8 +402,9 @@ class _AuthPageState extends State<AuthPage> {
     },
   );
 
-  Widget _buildFooter(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.center,
+  Widget _buildFooter(BuildContext context) => Wrap(
+    alignment: WrapAlignment.center,
+    crossAxisAlignment: WrapCrossAlignment.center,
     children: [
       Text(
         _mode == _AuthMode.signIn
@@ -421,14 +435,14 @@ class _Benefit extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(AppSpacing.sm),
     decoration: BoxDecoration(
-      color: AppColors.surfaceContainerLow,
-      border: Border.all(color: AppColors.outlineVariant),
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       borderRadius: BorderRadius.circular(AppRadii.md),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 18, color: AppColors.primary),
+        Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
         const SizedBox(height: AppSpacing.xs),
         Text(label, style: AppTypography.labelLarge, maxLines: 2),
       ],
@@ -445,19 +459,22 @@ class _ErrorBanner extends StatelessWidget {
     margin: const EdgeInsets.only(bottom: AppSpacing.lg),
     padding: const EdgeInsets.all(AppSpacing.md),
     decoration: BoxDecoration(
-      color: AppColors.errorContainer,
+      color: Theme.of(context).colorScheme.errorContainer,
       borderRadius: BorderRadius.circular(AppRadii.md),
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.error_outline, color: AppColors.onErrorContainer),
+        Icon(
+          Icons.error_outline,
+          color: Theme.of(context).colorScheme.onErrorContainer,
+        ),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Text(
             failure.message,
             style: AppTypography.bodyMedium.copyWith(
-              color: AppColors.onErrorContainer,
+              color: Theme.of(context).colorScheme.onErrorContainer,
             ),
           ),
         ),

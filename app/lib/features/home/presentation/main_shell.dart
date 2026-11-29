@@ -57,7 +57,7 @@ class MainShell extends StatelessWidget {
           const SizedBox(width: AppSpacing.xs),
         ],
       ),
-      body: navigationShell,
+      body: ResponsiveContent(child: navigationShell),
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,
         destinations: _destinations,

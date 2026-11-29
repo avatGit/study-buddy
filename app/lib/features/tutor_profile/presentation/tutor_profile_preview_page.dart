@@ -21,55 +21,58 @@ class TutorProfilePreviewPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Preview')),
-    body: Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.pageMargin,
-            AppSpacing.sm,
-            AppSpacing.pageMargin,
-            0,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Aperçu privé · statut : ${_statusLabel(status)}',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              const Text(
-                'Cet aperçu ne publie pas ton profil et ne modifie pas son statut.',
-              ),
-              if (missingFields.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Brouillon incomplet · informations à compléter',
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        ...missingFields.map((field) => Text('• $field')),
-                      ],
+    body: SafeArea(
+      top: false,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.pageMargin,
+              AppSpacing.sm,
+              AppSpacing.pageMargin,
+              0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Aperçu privé · statut : ${_statusLabel(status)}',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                const Text(
+                  'Cet aperçu ne publie pas ton profil et ne modifie pas son statut.',
+                ),
+                if (missingFields.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Brouillon incomplet · informations à compléter',
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          ...missingFields.map((field) => Text('• $field')),
+                        ],
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-        Expanded(
-          child: TutorProfileContent(
-            tutor: tutor,
-            universities: const [],
-            previewMode: true,
+          Expanded(
+            child: TutorProfileContent(
+              tutor: tutor,
+              universities: const [],
+              previewMode: true,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 

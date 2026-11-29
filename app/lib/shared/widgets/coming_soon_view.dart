@@ -19,7 +19,7 @@ class ComingSoonView extends StatelessWidget {
     child: Padding(
       padding: const EdgeInsets.all(AppSpacing.pageMargin),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
+        constraints: const BoxConstraints(maxWidth: AppSpacing.formMaxWidth),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
