@@ -1552,6 +1552,9 @@ components:
           $ref: '#/components/schemas/CounterProposal'
         sessionId:
           $ref: '#/components/schemas/ObjectId'
+        rejectionReason:
+          type: string
+          example: SLOT_BOOKED
         createdAt:
           type: string
           format: date-time

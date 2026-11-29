@@ -7,7 +7,7 @@
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose, { Types } from 'mongoose';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { loadEnvironment, type Environment } from '../src/config/env.js';
 import { AvailabilityException } from '../src/modules/availability/models/availability-exception.js';
@@ -657,6 +657,8 @@ describe('session-request lifecycle API', () => {
 
     const req2After = await SessionRequest.findById(req2Doc._id).lean();
     expect(req2After?.status).toBe('REJECTED');
+    expect(req2After?.rejectionReason).toBe('SLOT_BOOKED');
+    expect(await SessionRequest.countDocuments({ tutorProfileId })).toBe(2);
   });
 
   it('allows adjacent UPCOMING sessions without slot conflict', async () => {
@@ -1080,10 +1082,10 @@ describe('session-request lifecycle API', () => {
   });
 
   // ---------------------------------------------------------------------------
-  // CONCURRENCY: two simultaneous acceptances
+  // CONCURRENCY & DOUBLE-BOOKING PROTECTION (deterministic barrier tests)
   // ---------------------------------------------------------------------------
 
-  it('prevents two concurrent acceptances from both creating UPCOMING sessions', async () => {
+  it('prevents two concurrent acceptances from both creating UPCOMING sessions using a barrier', async () => {
     const learner1 = await createAccount('Learner');
     const learner2 = await createAccount('Learner');
     const tutorAcc = await createAccount('Tutor');
@@ -1092,38 +1094,220 @@ describe('session-request lifecycle API', () => {
     const iv = validInterval();
 
     const req1 = await createValidRequest(learner1.token, tutorProfileId, subjectId, iv);
+    const req2 = await createValidRequest(learner2.token, tutorProfileId, subjectId, iv);
     expect(req1.status).toBe(201);
-    const req2Doc = await SessionRequest.create({
-      learnerId: new Types.ObjectId(learner2.userId),
-      tutorProfileId: new Types.ObjectId(tutorProfileId),
-      subjectId: new Types.ObjectId(subjectId),
-      startAt: new Date(iv.startAt),
-      endAt: new Date(iv.endAt),
-      timeZone: iv.timeZone,
-      status: 'PENDING',
-      expiresAt: new Date(Date.now() + 48 * 3600 * 1000),
+    expect(req2.status).toBe(201);
+
+    // Synchronize both real transactions right before acquiring the TutorProfile write lock.
+    let arrived = 0;
+    let releaseBarrier!: () => void;
+    const barrier = new Promise<void>((resolve) => {
+      releaseBarrier = resolve;
     });
+    const originalUpdateOne = TutorProfile.updateOne.bind(TutorProfile);
+    const spy = vi.spyOn(TutorProfile, 'updateOne').mockImplementation(((...args: Parameters<typeof TutorProfile.updateOne>) => {
+      arrived += 1;
+      if (arrived === 2) {
+        releaseBarrier();
+      }
+      if (arrived <= 2) {
+        return {
+          then: (onFulfilled: (v: unknown) => unknown, onRejected?: (e: unknown) => unknown) =>
+            barrier.then(() => originalUpdateOne(...args)).then(onFulfilled, onRejected),
+        } as ReturnType<typeof TutorProfile.updateOne>;
+      }
+      return originalUpdateOne(...args);
+    }) as typeof TutorProfile.updateOne);
 
-    // Fire both acceptances concurrently
-    const [result1, result2] = await Promise.all([
-      request(app)
+    try {
+      const [result1, result2] = await Promise.all([
+        request(app)
+          .post(`/api/session-requests/${req1.body.id as string}/accept`)
+          .set('Authorization', `Bearer ${tutorAcc.token}`),
+        request(app)
+          .post(`/api/session-requests/${req2.body.id as string}/accept`)
+          .set('Authorization', `Bearer ${tutorAcc.token}`),
+      ]);
+
+      const responses = [result1, result2];
+      const winners = responses.filter((r) => r.status === 201);
+      const losers = responses.filter((r) => r.status !== 201);
+      expect(winners).toHaveLength(1);
+      expect(losers).toHaveLength(1);
+      expect(losers[0]!.status).toBe(409);
+      expect(['SLOT_CONFLICT', 'INVALID_STATE_TRANSITION']).toContain(losers[0]!.body.error.code);
+
+      // Exactly one UPCOMING session exists, and the losing request is preserved as REJECTED with SLOT_BOOKED.
+      expect(await Session.countDocuments({ tutorProfileId, status: 'UPCOMING' })).toBe(1);
+      const requests = await SessionRequest.find({ tutorProfileId }).lean();
+      expect(requests).toHaveLength(2);
+      const accepted = requests.filter((r) => r.status === 'ACCEPTED');
+      const rejected = requests.filter((r) => r.status === 'REJECTED');
+      expect(accepted).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0]!.rejectionReason).toBe('SLOT_BOOKED');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('prevents concurrent accept and accept-counter-proposal from double-booking with 409 SLOT_CONFLICT', async () => {
+    const learner1 = await createAccount('Learner');
+    const learner2 = await createAccount('Learner');
+    const tutorAcc = await createAccount('Tutor');
+    const subjectId = await createSubject('Compilers');
+    const tutorProfileId = await setupTutor(tutorAcc.token, subjectId);
+
+    const slotStart = nextWeekdayUtc(2, 10, 0, 'Europe/Paris');
+    const slotEnd = new Date(slotStart.getTime() + 60 * 60 * 1000);
+    const cpStart = nextWeekdayUtc(2, 10, 30, 'Europe/Paris'); // overlaps 10:00-11:00
+    const cpEnd = new Date(cpStart.getTime() + 60 * 60 * 1000);
+
+    const req1 = await createValidRequest(learner1.token, tutorProfileId, subjectId, {
+      startAt: slotStart.toISOString(),
+      endAt: slotEnd.toISOString(),
+      timeZone: 'Europe/Paris',
+    });
+    const req2 = await createValidRequest(learner2.token, tutorProfileId, subjectId, {
+      startAt: slotStart.toISOString(),
+      endAt: slotEnd.toISOString(),
+      timeZone: 'Europe/Paris',
+    });
+    expect(req1.status).toBe(201);
+    expect(req2.status).toBe(201);
+
+    // Tutor counter-proposes req2 to 10:30-11:30 (still overlaps req1's 10:00-11:00)
+    const cpRes = await request(app)
+      .post(`/api/session-requests/${req2.body.id as string}/counter-proposals`)
+      .set('Authorization', `Bearer ${tutorAcc.token}`)
+      .send({ startAt: cpStart.toISOString(), endAt: cpEnd.toISOString(), timeZone: 'Europe/Paris' });
+    expect(cpRes.status).toBe(200);
+
+    // Barrier right before TutorProfile write lock
+    let arrived = 0;
+    let releaseBarrier!: () => void;
+    const barrier = new Promise<void>((resolve) => {
+      releaseBarrier = resolve;
+    });
+    const originalUpdateOne = TutorProfile.updateOne.bind(TutorProfile);
+    const spy = vi.spyOn(TutorProfile, 'updateOne').mockImplementation(((...args: Parameters<typeof TutorProfile.updateOne>) => {
+      arrived += 1;
+      if (arrived === 2) {
+        releaseBarrier();
+      }
+      if (arrived <= 2) {
+        return {
+          then: (onFulfilled: (v: unknown) => unknown, onRejected?: (e: unknown) => unknown) =>
+            barrier.then(() => originalUpdateOne(...args)).then(onFulfilled, onRejected),
+        } as ReturnType<typeof TutorProfile.updateOne>;
+      }
+      return originalUpdateOne(...args);
+    }) as typeof TutorProfile.updateOne);
+
+    try {
+      const [acceptPending, acceptCounter] = await Promise.all([
+        request(app)
+          .post(`/api/session-requests/${req1.body.id as string}/accept`)
+          .set('Authorization', `Bearer ${tutorAcc.token}`),
+        request(app)
+          .post(`/api/session-requests/${req2.body.id as string}/accept-counter-proposal`)
+          .set('Authorization', `Bearer ${learner2.token}`),
+      ]);
+
+      const responses = [acceptPending, acceptCounter];
+      const winners = responses.filter((r) => r.status === 201);
+      const losers = responses.filter((r) => r.status !== 201);
+      expect(winners).toHaveLength(1);
+      expect(losers).toHaveLength(1);
+      expect(losers[0]!.status).toBe(409);
+      expect(losers[0]!.body.error.code).toBe('SLOT_CONFLICT');
+
+      expect(await Session.countDocuments({ tutorProfileId, status: 'UPCOMING' })).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('blocks acceptance with 409 SLOT_CONFLICT when an overlapping UPCOMING session already exists', async () => {
+    const learner1 = await createAccount('Learner');
+    const learner2 = await createAccount('Learner');
+    const tutorAcc = await createAccount('Tutor');
+    const subjectId = await createSubject('Databases');
+    const tutorProfileId = await setupTutor(tutorAcc.token, subjectId);
+
+    const baseStart = nextWeekdayUtc(2, 10, 0, 'Europe/Paris');
+    const baseEnd = new Date(baseStart.getTime() + 60 * 60 * 1000);
+    const partialOverlapStart = nextWeekdayUtc(2, 10, 30, 'Europe/Paris');
+    const partialOverlapEnd = new Date(partialOverlapStart.getTime() + 60 * 60 * 1000);
+
+    // Create req2 first while both are PENDING (pending requests do not reserve a slot)
+    const req1 = await createValidRequest(learner1.token, tutorProfileId, subjectId, {
+      startAt: baseStart.toISOString(),
+      endAt: baseEnd.toISOString(),
+      timeZone: 'Europe/Paris',
+    });
+    const req2 = await createValidRequest(learner2.token, tutorProfileId, subjectId, {
+      startAt: partialOverlapStart.toISOString(),
+      endAt: partialOverlapEnd.toISOString(),
+      timeZone: 'Europe/Paris',
+    });
+    expect(req1.status).toBe(201);
+    expect(req2.status).toBe(201);
+
+    // Tutor counter-proposes req2 so it stays COUNTER_PROPOSED when req1 is accepted
+    await request(app)
+      .post(`/api/session-requests/${req2.body.id as string}/counter-proposals`)
+      .set('Authorization', `Bearer ${tutorAcc.token}`)
+      .send({
+        startAt: partialOverlapStart.toISOString(),
+        endAt: partialOverlapEnd.toISOString(),
+        timeZone: 'Europe/Paris',
+      });
+
+    // Accept req1 -> creates UPCOMING session 10:00-11:00
+    const acc1 = await request(app)
+      .post(`/api/session-requests/${req1.body.id as string}/accept`)
+      .set('Authorization', `Bearer ${tutorAcc.token}`);
+    expect(acc1.status).toBe(201);
+
+    // Learner2 tries to accept counter-proposal 10:30-11:30 -> blocked by pre-existing UPCOMING session
+    const acc2 = await request(app)
+      .post(`/api/session-requests/${req2.body.id as string}/accept-counter-proposal`)
+      .set('Authorization', `Bearer ${learner2.token}`);
+    expect(acc2.status).toBe(409);
+    expect(acc2.body.error.code).toBe('SLOT_CONFLICT');
+    expect(await Session.countDocuments({ tutorProfileId })).toBe(1);
+  });
+
+  it('rolls back the transaction cleanly with no orphan session or partially accepted request on failure', async () => {
+    const learner = await createAccount('Learner');
+    const tutorAcc = await createAccount('Tutor');
+    const subjectId = await createSubject('Operating Systems');
+    const tutorProfileId = await setupTutor(tutorAcc.token, subjectId);
+    const iv = validInterval();
+
+    const req1 = await createValidRequest(learner.token, tutorProfileId, subjectId, iv);
+    expect(req1.status).toBe(201);
+
+    // Force an unexpected failure after Session.create inside the transaction (during updateMany).
+    const spy = vi
+      .spyOn(SessionRequest, 'updateMany')
+      .mockRejectedValueOnce(new Error('Simulated mid-transaction failure'));
+
+    try {
+      const res = await request(app)
         .post(`/api/session-requests/${req1.body.id as string}/accept`)
-        .set('Authorization', `Bearer ${tutorAcc.token}`),
-      request(app)
-        .post(`/api/session-requests/${req2Doc._id.toString()}/accept`)
-        .set('Authorization', `Bearer ${tutorAcc.token}`),
-    ]);
+        .set('Authorization', `Bearer ${tutorAcc.token}`);
+      expect(res.status).toBe(500);
 
-    // One must succeed (201), the other must fail (409 SLOT_CONFLICT or INVALID_STATE_TRANSITION/CANCELLED)
-    const statuses = [result1.status, result2.status];
-    const success = statuses.filter((s) => s === 201);
-    const failure = statuses.filter((s) => s !== 201);
-    expect(success).toHaveLength(1);
-    expect(failure).toHaveLength(1);
-
-    // Exactly one UPCOMING session for this tutor
-    const sessionCount = await Session.countDocuments({ tutorProfileId, status: 'UPCOMING' });
-    expect(sessionCount).toBe(1);
+      // Transaction must have rolled back: zero sessions created, request still PENDING with no sessionId.
+      expect(await Session.countDocuments({ tutorProfileId })).toBe(0);
+      const reqAfter = await SessionRequest.findById(req1.body.id).lean();
+      expect(reqAfter?.status).toBe('PENDING');
+      expect(reqAfter?.sessionId).toBeUndefined();
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   // ---------------------------------------------------------------------------
