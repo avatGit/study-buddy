@@ -28,6 +28,8 @@ export interface SessionRequestFields {
   };
   /** ID of the UPCOMING session created on acceptance (idempotency guard) */
   sessionId?: Types.ObjectId;
+  /** System-recorded reason when automatically rejected (e.g. SLOT_BOOKED) */
+  rejectionReason?: string;
 }
 
 const counterProposalSchema = new Schema(
@@ -56,6 +58,7 @@ const sessionRequestSchema = new Schema<SessionRequestFields>(
     expiresAt: { type: Date, required: true },
     counterProposal: { type: counterProposalSchema },
     sessionId: { type: Schema.Types.ObjectId, ref: 'Session' },
+    rejectionReason: { type: String },
   },
   {
     collection: 'sessionRequests',

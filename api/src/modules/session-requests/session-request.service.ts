@@ -27,6 +27,7 @@ import { Session } from './models/session.js';
 const EXPIRY_CODE = 'REQUEST_EXPIRED';
 const INVALID_TRANSITION_CODE = 'INVALID_STATE_TRANSITION';
 const SLOT_CONFLICT_CODE = 'SLOT_CONFLICT';
+export const SYSTEM_REJECTION_REASON_SLOT_BOOKED = 'SLOT_BOOKED';
 
 const WEEKDAY_NAMES = [
   'sunday',
@@ -68,6 +69,10 @@ function requestExpired(): ApiError {
 
 function slotConflict(): ApiError {
   return new ApiError(409, SLOT_CONFLICT_CODE, 'The selected time overlaps a confirmed session.');
+}
+
+function isDuplicateKeyError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
 }
 
 function isInUniversityScope(
@@ -129,6 +134,9 @@ function requestResponse(doc: InstanceType<typeof SessionRequest>): Record<strin
   }
   if (doc.sessionId) {
     base.sessionId = doc.sessionId.toString();
+  }
+  if (doc.rejectionReason) {
+    base.rejectionReason = doc.rejectionReason;
   }
   return base;
 }
@@ -523,11 +531,14 @@ export async function acceptSessionRequest(
   try {
     await mongoSession.withTransaction(async () => {
       // Serialize competing acceptances for the same tutor via TutorProfile write lock.
-      await TutorProfile.updateOne(
+      const lock = await TutorProfile.updateOne(
         { _id: preDoc.tutorProfileId },
         { $inc: { __v: 1 }, $set: { updatedAt: new Date() } },
         { session: mongoSession },
       );
+      if (lock.matchedCount !== 1) {
+        throw invalidTransition('Tutor is no longer eligible for new sessions.');
+      }
 
       const doc = await SessionRequest.findById(requestId).session(mongoSession);
       if (!doc) throw notFound();
@@ -609,7 +620,7 @@ export async function acceptSessionRequest(
           startAt: { $lt: intervalEnd },
           endAt: { $gt: intervalStart },
         },
-        { $set: { status: 'REJECTED' } },
+        { $set: { status: 'REJECTED', rejectionReason: SYSTEM_REJECTION_REASON_SLOT_BOOKED } },
         { session: mongoSession },
       );
     });
@@ -619,6 +630,9 @@ export async function acceptSessionRequest(
         { _id: requestId, status: { $in: ['PENDING', 'COUNTER_PROPOSED'] } },
         { $set: { status: 'EXPIRED' } },
       );
+    }
+    if (isDuplicateKeyError(error)) {
+      throw invalidTransition('This session request has already been accepted.');
     }
     throw error;
   } finally {
@@ -719,11 +733,14 @@ export async function acceptCounterProposal(
   try {
     await mongoSession.withTransaction(async () => {
       // Serialize competing acceptances for the same tutor via TutorProfile write lock.
-      await TutorProfile.updateOne(
+      const lock = await TutorProfile.updateOne(
         { _id: preDoc.tutorProfileId },
         { $inc: { __v: 1 }, $set: { updatedAt: new Date() } },
         { session: mongoSession },
       );
+      if (lock.matchedCount !== 1) {
+        throw invalidTransition('Tutor is no longer eligible for new sessions.');
+      }
 
       const doc = await SessionRequest.findById(requestId).session(mongoSession);
       if (!doc) throw notFound();
@@ -810,7 +827,7 @@ export async function acceptCounterProposal(
           startAt: { $lt: intervalEnd },
           endAt: { $gt: intervalStart },
         },
-        { $set: { status: 'REJECTED' } },
+        { $set: { status: 'REJECTED', rejectionReason: SYSTEM_REJECTION_REASON_SLOT_BOOKED } },
         { session: mongoSession },
       );
     });
@@ -820,6 +837,9 @@ export async function acceptCounterProposal(
         { _id: requestId, status: { $in: ['PENDING', 'COUNTER_PROPOSED'] } },
         { $set: { status: 'EXPIRED' } },
       );
+    }
+    if (isDuplicateKeyError(error)) {
+      throw invalidTransition('This session request has already been accepted.');
     }
     throw error;
   } finally {
