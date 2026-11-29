@@ -22,11 +22,39 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Maya Lin'), findsOneWidget);
-    expect(find.text('Choisir une matière'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
     await tester.tap(find.text('Filtres'));
     await tester.pumpAndSettle();
     expect(find.text('Note minimum'), findsOneWidget);
     expect(find.text('Disponibilité hebdomadaire'), findsOneWidget);
+  });
+
+  testWidgets('search field filters locally and can be cleared', (
+    tester,
+  ) async {
+    final repository = MockTutorSearchRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BlocProvider(
+          create: (_) => TutorSearchCubit(repository),
+          child: const Scaffold(body: TutorSearchPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final searchField = find.byType(TextField);
+    expect(searchField, findsOneWidget);
+    await tester.enterText(searchField, 'maya');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Maya Lin'), findsOneWidget);
+    expect(find.text('Marcus Vance'), findsNothing);
+    await tester.tap(find.byTooltip('Effacer la recherche'));
+    await tester.pumpAndSettle();
+    expect(find.text('Maya Lin'), findsOneWidget);
+    expect(find.text('Marcus Vance'), findsOneWidget);
   });
 
   testWidgets('shows the tutor biography, subject and weekly availability', (

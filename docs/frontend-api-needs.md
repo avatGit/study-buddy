@@ -17,7 +17,7 @@ Les routes de recherche et profil public existent dans `api/openapi.yaml` et son
 
 Besoins qui restent hors du contrat actuel :
 
-- Aucun filtre texte libre dans `GET /api/tutors`; la recherche Flutter choisit une matière connue via `subjectId`.
+- `GET /api/tutors` ne définit aucun paramètre de texte : ses paramètres sont `subjectId`, `minRating`, `dayOfWeek`, `page`, `limit` et `sort`. Le champ de recherche Flutter filtre donc localement les tuteurs déjà chargés par nom et matières, avec une exploration bornée aux cinq premières pages (100 profils). Le contrat API devrait ajouter un paramètre texte recherchant dans le nom, les matières et la biographie pour permettre une recherche complète et paginée.
 - Aucun filtre d’établissement explicite : la portée université/globale est déterminée par le compte connecté. `GET /api/universities` ne change pas la portée de recherche.
 - La carte de recherche ne contient pas les horaires, seulement les champs tutor card décrits par OpenAPI. L’UI demande donc d’ouvrir le profil pour consulter les disponibilités.
 - Le profil public renvoie les disponibilités récurrentes, mais ni les exceptions datées ni `averageRating` / `reviewCount`; les exceptions ne sont donc pas présentées comme des indisponibilités confirmées. Les agrégats apparaissent sur la carte de recherche uniquement lorsqu’ils y sont fournis.

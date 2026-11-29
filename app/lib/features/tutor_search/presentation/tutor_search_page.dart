@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,12 +21,41 @@ class TutorSearchPage extends StatefulWidget {
 }
 
 class _TutorSearchPageState extends State<TutorSearchPage> {
+  late final TextEditingController _searchController = TextEditingController(
+    text: context.read<TutorSearchCubit>().state.searchQuery,
+  );
+  Timer? _searchDebounce;
+
   @override
   void initState() {
     super.initState();
     context.read<TutorSearchCubit>().load(
       initialSubjectId: widget.initialSubjectId,
     );
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() {});
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) {
+        context.read<TutorSearchCubit>().updateSearchQuery(value);
+      }
+    });
+  }
+
+  void _clearSearch() {
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    setState(() {});
+    context.read<TutorSearchCubit>().updateSearchQuery('');
   }
 
   @override
@@ -47,6 +78,8 @@ class _TutorSearchPageState extends State<TutorSearchPage> {
 
   Widget _results(BuildContext context, TutorSearchState state) {
     final cubit = context.read<TutorSearchCubit>();
+    final visibleTutors = state.visibleTutors;
+    final queryIsActive = state.searchQuery.trim().isNotEmpty;
     final selectedSubject = state.subjects
         .where((subject) => subject.id == state.filters.subjectId)
         .firstOrNull;
@@ -56,13 +89,30 @@ class _TutorSearchPageState extends State<TutorSearchPage> {
         padding: const EdgeInsets.all(AppSpacing.pageMargin),
         children: [
           if (state.loading) const LinearProgressIndicator(),
+          TextField(
+            controller: _searchController,
+            onChanged: _onSearchChanged,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search),
+              hintText: 'Rechercher un tuteur ou une matière',
+              suffixIcon: _searchController.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Effacer la recherche',
+                      onPressed: _clearSearch,
+                      icon: const Icon(Icons.clear),
+                    ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
           InkWell(
             onTap: () => _chooseSubject(context, state),
             borderRadius: BorderRadius.circular(AppRadii.full),
             child: InputDecorator(
               decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Choisir une matière',
+                prefixIcon: Icon(Icons.menu_book_outlined),
+                labelText: 'Matière',
               ),
               child: Text(
                 selectedSubject?.name ?? 'Toutes les matières',
@@ -108,6 +158,15 @@ class _TutorSearchPageState extends State<TutorSearchPage> {
             '${state.total} ${state.total == 1 ? 'tuteur trouvé' : 'tuteurs trouvés'}',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
+          if (queryIsActive) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              state.tutors.length >= state.total
+                  ? 'Recherche locale dans les ${state.tutors.length} profils compatibles.'
+                  : 'Recherche locale dans les ${state.tutors.length} premiers profils sur ${state.total} compatibles.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
           if (state.failure != null) ...[
             const SizedBox(height: AppSpacing.sm),
             Text(
@@ -116,7 +175,20 @@ class _TutorSearchPageState extends State<TutorSearchPage> {
             ),
             TextButton(onPressed: cubit.load, child: const Text('Réessayer')),
           ],
-          if (state.tutors.isEmpty)
+          if (visibleTutors.isEmpty && state.loadingMore)
+            const Padding(
+              padding: EdgeInsets.only(top: AppSpacing.section),
+              child: Center(
+                child: Column(
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: AppSpacing.sm),
+                    Text('Recherche dans les profils suivants…'),
+                  ],
+                ),
+              ),
+            )
+          else if (visibleTutors.isEmpty)
             const Padding(
               padding: EdgeInsets.only(top: AppSpacing.section),
               child: EmptyView(
@@ -124,7 +196,7 @@ class _TutorSearchPageState extends State<TutorSearchPage> {
               ),
             )
           else
-            ...state.tutors.map(
+            ...visibleTutors.map(
               (tutor) => Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.md),
                 child: TutorCardTile(
@@ -134,11 +206,12 @@ class _TutorSearchPageState extends State<TutorSearchPage> {
                 ),
               ),
             ),
-          if (state.hasMore)
+          if (state.hasMore &&
+              (!queryIsActive || state.page < TutorSearchCubit.maxSearchPages))
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.lg),
               child: AppButton(
-                label: 'Voir plus',
+                label: queryIsActive ? 'Charger plus de profils' : 'Voir plus',
                 loading: state.loadingMore,
                 onPressed: state.loadingMore ? null : cubit.loadMore,
                 secondary: true,
