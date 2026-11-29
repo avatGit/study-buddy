@@ -260,20 +260,16 @@ export async function getPublicTutorProfile(
   viewerClaims: AuthClaims,
   profileId: string,
 ): Promise<Record<string, unknown>> {
-  const viewer = await findUser(viewerClaims.sub);
-  const profile = await TutorProfile.findOne({ _id: profileId, status: 'ACTIVE' }).lean();
-  if (!profile) throw publicProfileNotFound();
-
-  const owner = await User.findById(profile.userId).select('universityId').lean();
-  if (!owner || !isInUniversityScope(owner.universityId, viewer.universityId)) {
-    throw publicProfileNotFound();
-  }
+  const { profile, viewerUniversityId, ownerUniversityId } = await findPublicTutorProfileInScope(
+    viewerClaims,
+    profileId,
+  );
 
   const [subjects, availabilities] = await Promise.all([
     Subject.find({
       _id: { $in: profile.subjectIds },
       isActive: true,
-      universityId: { $in: scopedUniversityIds(viewer.universityId) },
+      universityId: { $in: scopedUniversityIds(viewerUniversityId) },
     })
       .select('name code')
       .sort({ normalizedName: 1 })
@@ -288,13 +284,33 @@ export async function getPublicTutorProfile(
     id: profile._id.toString(),
     displayName: profile.displayName,
     bio: profile.bio,
-    universityId: owner.universityId?.toString() ?? null,
+    universityId: ownerUniversityId?.toString() ?? null,
     subjects: subjects.map((subject) => ({
       id: subject._id.toString(),
       name: subject.name,
       ...(subject.code === undefined ? {} : { code: subject.code }),
     })),
     availabilities: availabilities.map(availabilityResponse),
+  };
+}
+
+export async function findPublicTutorProfileInScope(
+  viewerClaims: AuthClaims,
+  profileId: string,
+) {
+  const viewer = await findUser(viewerClaims.sub);
+  const profile = await TutorProfile.findOne({ _id: profileId, status: 'ACTIVE' }).lean();
+  if (!profile) throw publicProfileNotFound();
+
+  const owner = await User.findById(profile.userId).select('universityId').lean();
+  if (!owner || !isInUniversityScope(owner.universityId, viewer.universityId)) {
+    throw publicProfileNotFound();
+  }
+
+  return {
+    profile,
+    viewerUniversityId: viewer.universityId,
+    ownerUniversityId: owner.universityId,
   };
 }
 

@@ -8,6 +8,7 @@ import type { Environment } from './config/env.js';
 import { createErrorHandler } from './middleware/error-handler.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createAdminDisputeRouter } from './modules/disputes/dispute.routes.js';
+import { createReviewRouter } from './modules/reviews/review.routes.js';
 import { createSessionRequestRouter } from './modules/session-requests/session-request.routes.js';
 import { createSessionRouter } from './modules/sessions/session.routes.js';
 import { createSubjectRouter } from './modules/subjects/subject.routes.js';
@@ -35,6 +36,7 @@ export function createApp(config: Environment): Express {
   );
   app.use(express.json({ limit: '1mb' }));
   app.use('/api/auth', createAuthRouter(config));
+  app.use('/api', createReviewRouter(config));
   app.use('/api/session-requests', createSessionRequestRouter(config));
   app.use('/api/sessions', createSessionRouter(config));
   app.use('/api/admin/disputes', createAdminDisputeRouter(config));

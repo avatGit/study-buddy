@@ -24,6 +24,7 @@ tags:
   - name: Tutors
   - name: SessionRequests
   - name: Sessions
+  - name: Reviews
   - name: AdminDisputes
 security: []
 paths:
@@ -276,9 +277,10 @@ paths:
         in-scope subjects; availability and exceptions are not included. A valid but
         unavailable, inactive, or out-of-scope subjectId produces an empty list.
         dayOfWeek filters recurring weekly availability only; it is not a date filter
-        and date-specific exceptions are not evaluated. Profiles without reviews have
+        and date-specific exceptions are not evaluated. Profiles without visible reviews have
         averageRating 0 and reviewCount 0, so minRating 0 includes them and a positive
-        minRating excludes them. A later review implementation must maintain aggregates.
+        minRating excludes them. Review creation transactionally recomputes both aggregates
+        from non-hidden reviews; reviewCount is the canonical count field.
       security:
         - BearerAuth: []
       parameters:
@@ -378,6 +380,47 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PublicTutorProfile'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/tutors/{id}/reviews:
+    get:
+      tags: [Reviews]
+      operationId: listTutorReviews
+      summary: List visible reviews for an active, in-scope tutor
+      description: |
+        Requires authentication. Returns non-hidden reviews only, newest first with
+        a stable ID tie-breaker. Review items are anonymous and expose only id,
+        rating, and createdAt; learner identifiers and private account data are not returned.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Tutor profile ObjectId.
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated visible reviews. Defaults to page 1 and 20 items; limit is at most 100.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewPage'
+              example:
+                items:
+                  - id: '670000000000000000000010'
+                    rating: 5
+                    createdAt: '2025-01-15T12:00:00.000Z'
+                page: 1
+                limit: 20
+                total: 1
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '404':
@@ -1257,6 +1300,87 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /api/sessions/{id}/reviews:
+    post:
+      tags: [Reviews]
+      operationId: createSessionReview
+      summary: Submit an anonymous rating for an eligible session
+      description: |
+        Only the assigned learner may review a final HELD session with no OPEN dispute.
+        Session, learner, and tutor identifiers are derived by the server and cannot
+        be supplied by the client. A session can have only one review. Successful
+        creation and tutor aggregate recalculation occur in one MongoDB transaction.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Session ObjectId.
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReviewRequest'
+            example:
+              rating: 5
+      responses:
+        '201':
+          description: Rating created; tutor averageRating and reviewCount were recomputed from non-hidden reviews.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+              example:
+                id: '670000000000000000000010'
+                rating: 5
+                createdAt: '2025-01-15T12:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Session is ineligible, has an OPEN dispute, or already has a review.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                ineligibleSession:
+                  summary: Session is not in final HELD state
+                  value:
+                    error:
+                      code: INVALID_STATE_TRANSITION
+                      message: Only a final HELD session with no open dispute can be reviewed.
+                      status: 409
+                      details: []
+                openDispute:
+                  summary: Session has an OPEN dispute
+                  value:
+                    error:
+                      code: DISPUTE_ALREADY_OPEN
+                      message: A session with an open dispute cannot be reviewed.
+                      status: 409
+                      details: []
+                duplicateReview:
+                  summary: A review already exists for the session
+                  value:
+                    error:
+                      code: REVIEW_ALREADY_EXISTS
+                      message: A review already exists for this session.
+                      status: 409
+                      details: []
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/admin/disputes:
     get:
       tags: [AdminDisputes]
@@ -1437,6 +1561,38 @@ components:
         total:
           type: integer
           minimum: 0
+    CreateReviewRequest:
+      type: object
+      additionalProperties: false
+      required: [rating]
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+    Review:
+      type: object
+      additionalProperties: false
+      required: [id, rating, createdAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        createdAt:
+          type: string
+          format: date-time
+    ReviewPage:
+      allOf:
+        - $ref: '#/components/schemas/PaginatedResponse'
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/Review'
     CredentialsRequest:
       type: object
       required: [email, password]
