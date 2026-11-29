@@ -1,7 +1,13 @@
 import '../../../core/errors/app_failure.dart';
 import '../domain/study_user.dart';
 
-enum AuthStatus { restoring, unauthenticated, submitting, authenticated }
+enum AuthStatus {
+  restoring,
+  unauthenticated,
+  submitting,
+  authenticated,
+  loggingOut,
+}
 
 class AuthState {
   const AuthState({
@@ -19,6 +25,8 @@ class AuthState {
   final AppFailure? failure;
   final String? successMessage;
 
-  bool get isAuthenticated => status == AuthStatus.authenticated;
+  bool get isAuthenticated =>
+      status == AuthStatus.authenticated || status == AuthStatus.loggingOut;
+  bool get isLoggingOut => status == AuthStatus.loggingOut;
   Map<String, String> get fieldErrors => failure?.fieldErrors ?? const {};
 }

@@ -86,12 +86,14 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> logout() async {
+    final user = state.user;
+    emit(AuthState(status: AuthStatus.loggingOut, user: user));
     try {
       await _repository.logout();
-      emit(const AuthState.unauthenticated());
     } catch (_) {
       // L'implémentation API efface les jetons localement même si la requête échoue.
-      emit(const AuthState.unauthenticated());
+    } finally {
+      if (!isClosed) emit(const AuthState.unauthenticated());
     }
   }
 }

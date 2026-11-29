@@ -22,6 +22,7 @@ import '../../../features/tutor_profile/presentation/tutor_profile_page.dart';
 import '../../../features/sessions/data/api_interactions_repository.dart';
 import '../../../features/sessions/presentation/interactions_pages.dart';
 import '../../../features/notifications/presentation/notifications_page.dart';
+import '../../../features/auth/presentation/account_page.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/session_tokens.dart';
 import '../../../shared/widgets/brand_splash.dart';
@@ -206,6 +207,10 @@ GoRouter createAppRouter(
             routes: [
               GoRoute(
                 path: '/profile',
+                builder: (context, state) => const AccountPage(),
+              ),
+              GoRoute(
+                path: '/profile/tutor',
                 builder: (context, state) => BlocProvider(
                   create: (_) => editor.TutorProfileCubit(profileRepository),
                   child: TutorProfileEditorPage(

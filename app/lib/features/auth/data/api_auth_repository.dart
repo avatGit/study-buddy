@@ -99,6 +99,7 @@ class ApiAuthRepository implements AuthRepository {
 
   @override
   Future<void> logout() async {
+    _client.cancelPendingRequests();
     try {
       await _client.dio.post<void>(ApiPaths.logout);
     } on DioException catch (error) {

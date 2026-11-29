@@ -23,6 +23,8 @@ class _MemoryTokenStore implements TokenStore {
 
 class _RequestAdapter implements HttpClientAdapter {
   Object? registrationBody;
+  bool failLogout = false;
+  RequestOptions? logoutRequest;
   final universityQueries = <Map<String, dynamic>>[];
   int universityCount = 1;
 
@@ -32,6 +34,16 @@ class _RequestAdapter implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    if (options.path == '/api/auth/logout') {
+      logoutRequest = options;
+      if (failLogout) {
+        throw DioException(
+          requestOptions: options,
+          type: DioExceptionType.connectionError,
+        );
+      }
+      return ResponseBody.fromString('', 204);
+    }
     if (options.path == '/api/auth/register') {
       final body = options.data;
       registrationBody = body is String ? jsonDecode(body) : body;
@@ -134,4 +146,35 @@ void main() {
     expect(options.first.name, 'Université 1');
     expect(options.last.name, 'Université 101');
   });
+
+  for (final failLogout in [false, true]) {
+    test(
+      'logout clears local tokens when network fails: $failLogout',
+      () async {
+        final store = _MemoryTokenStore()..value = 'refresh-token';
+        final tokens = SessionTokens(store);
+        await tokens.save(
+          accessToken: 'access-token',
+          refreshToken: 'refresh-token',
+        );
+        final adapter = _RequestAdapter()..failLogout = failLogout;
+        final client = ApiClient(tokens: tokens, adapter: adapter);
+        addTearDown(client.close);
+        final repository = ApiAuthRepository(client: client, tokens: tokens);
+
+        if (failLogout) {
+          await expectLater(repository.logout(), throwsA(isA<Object>()));
+        } else {
+          await repository.logout();
+        }
+
+        expect(
+          adapter.logoutRequest?.headers['Authorization'],
+          'Bearer access-token',
+        );
+        expect(tokens.accessToken, isNull);
+        expect(await tokens.refreshToken, isNull);
+      },
+    );
+  }
 }
