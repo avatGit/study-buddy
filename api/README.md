@@ -95,4 +95,4 @@ Do not run `seed:demo` against the deployed database. The seed remains opt-in, r
 
 The implemented API is documented in [openapi.yaml](./openapi.yaml). Every `/api/subjects` and `/api/tutors` route, including public tutor reads, requires a valid Bearer access token. Public tutor serializers exclude account credentials and internal moderation fields.
 
-Only routes listed in the OpenAPI file are currently mounted. University catalogue, session-request, session, review, notification, and admin-management routes shown as future contract areas in `docs/backend-architecture.md` are not available in this API yet. Review submission and maintenance of tutor rating aggregates are also not implemented.
+Only routes listed in the OpenAPI file are currently mounted. The session, dispute, and review routes described there are implemented, including transactional tutor rating aggregates. Notifications and admin tutor-management routes shown as future contract areas in `docs/backend-architecture.md` are not available yet. Review moderation is not exposed as an API endpoint.

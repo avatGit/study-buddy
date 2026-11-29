@@ -113,7 +113,7 @@ export function serializeDispute(doc: {
   };
 }
 
-async function resolveParticipantSession(
+export async function resolveParticipantSession(
   sessionId: string,
   userId: string,
   mongoSession?: mongoose.ClientSession,

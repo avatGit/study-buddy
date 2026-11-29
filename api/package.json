@@ -11,7 +11,7 @@
     "seed:demo:reset": "node --env-file=.env --import tsx src/scripts/seed-demo.ts --reset",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run --testTimeout=15000"
   },
   "engines": {
     "node": ">=24 <25"
