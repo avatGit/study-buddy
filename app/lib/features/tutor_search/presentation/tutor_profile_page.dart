@@ -211,11 +211,13 @@ class TutorProfileContent extends StatelessWidget {
     required this.tutor,
     required this.universities,
     this.interactions,
+    this.previewMode = false,
     super.key,
   });
   final TutorProfile tutor;
   final List<UniversityOption> universities;
   final ApiInteractionsRepository? interactions;
+  final bool previewMode;
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(
@@ -311,40 +313,46 @@ class TutorProfileContent extends StatelessWidget {
             ),
           ),
         ),
-      const SizedBox(height: AppSpacing.lg),
-      Text('Avis récents', style: Theme.of(context).textTheme.titleMedium),
-      const SizedBox(height: AppSpacing.sm),
-      if (interactions == null ||
-          tutor.reviewCount == null ||
-          tutor.reviewCount == 0)
-        const Text('Aucun avis publié pour le moment.')
-      else
-        FutureBuilder<List<TutorReviewRecord>>(
-          future: interactions!.tutorReviews(tutor.id),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const LinearProgressIndicator();
-            }
-            if (snapshot.hasError) {
-              return const Text('Les avis sont temporairement indisponibles.');
-            }
-            final reviews = snapshot.data ?? const <TutorReviewRecord>[];
-            if (reviews.isEmpty) {
-              return const Text('Aucun avis publié pour le moment.');
-            }
-            return Column(
-              children: reviews
-                  .map(
-                    (review) => ListTile(
-                      leading: const Icon(Icons.star),
-                      title: Text('${review.rating} / 5'),
-                      subtitle: Text(review.createdAt.toLocal().toString()),
-                    ),
-                  )
-                  .toList(),
-            );
-          },
-        ),
+      if (!previewMode ||
+          tutor.averageRating != null ||
+          tutor.reviewCount != null) ...[
+        const SizedBox(height: AppSpacing.lg),
+        Text('Avis récents', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: AppSpacing.sm),
+        if (interactions == null ||
+            tutor.reviewCount == null ||
+            tutor.reviewCount == 0)
+          const Text('Aucun avis publié pour le moment.')
+        else
+          FutureBuilder<List<TutorReviewRecord>>(
+            future: interactions!.tutorReviews(tutor.id),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const LinearProgressIndicator();
+              }
+              if (snapshot.hasError) {
+                return const Text(
+                  'Les avis sont temporairement indisponibles.',
+                );
+              }
+              final reviews = snapshot.data ?? const <TutorReviewRecord>[];
+              if (reviews.isEmpty) {
+                return const Text('Aucun avis publié pour le moment.');
+              }
+              return Column(
+                children: reviews
+                    .map(
+                      (review) => ListTile(
+                        leading: const Icon(Icons.star),
+                        title: Text('${review.rating} / 5'),
+                        subtitle: Text(review.createdAt.toLocal().toString()),
+                      ),
+                    )
+                    .toList(),
+              );
+            },
+          ),
+      ],
     ],
   );
 }

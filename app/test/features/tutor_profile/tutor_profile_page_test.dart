@@ -43,6 +43,119 @@ void main() {
     },
   );
 
+  testWidgets('draft preview shows missing fields without publishing', (
+    tester,
+  ) async {
+    final repository = MockTutorProfileRepository();
+    final cubit = TutorProfileCubit(repository);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
+        ),
+        home: Scaffold(
+          body: BlocProvider.value(
+            value: cubit,
+            child: const TutorProfileEditorPage(displayName: 'Nikie'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final previewButton = find.widgetWithText(OutlinedButton, 'Preview');
+    await tester.scrollUntilVisible(
+      previewButton,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(previewButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Preview'), findsOneWidget);
+    expect(find.text('Aperçu privé · statut : brouillon'), findsOneWidget);
+    expect(
+      find.text('Brouillon incomplet · informations à compléter'),
+      findsOneWidget,
+    );
+    expect(find.text('• Biographie'), findsOneWidget);
+    expect(find.text('• Au moins une matière'), findsOneWidget);
+    expect(
+      find.text('• Au moins une disponibilité hebdomadaire'),
+      findsOneWidget,
+    );
+    expect(find.text('Avis récents'), findsNothing);
+    expect(find.text('Publier mon profil'), findsNothing);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    final persisted = await repository.myProfile(displayName: 'Nikie');
+    expect(persisted.status, TutorProfileStatus.draft);
+    expect(persisted.bio, isEmpty);
+    await cubit.close();
+  });
+
+  testWidgets(
+    'preview uses unsaved edits and returning preserves editor values',
+    (tester) async {
+      final repository = MockTutorProfileRepository();
+      final cubit = TutorProfileCubit(repository);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
+          ),
+          home: Scaffold(
+            body: BlocProvider.value(
+              value: cubit,
+              child: const TutorProfileEditorPage(displayName: 'Nikie'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final nameField = find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.labelText == 'Nom affiché',
+      );
+      final bioField = find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.labelText == 'Biographie',
+      );
+      await tester.enterText(nameField, 'Nom non enregistré');
+      await tester.enterText(bioField, 'Biographie non enregistrée');
+      final previewButton = find.widgetWithText(OutlinedButton, 'Preview');
+      await tester.scrollUntilVisible(
+        previewButton,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(previewButton);
+      await tester.pumpAndSettle();
+      expect(find.text('Nom non enregistré'), findsOneWidget);
+      expect(find.text('Biographie non enregistrée'), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).first, const Offset(0, 12000));
+      await tester.pumpAndSettle();
+      expect(nameField, findsOneWidget);
+      expect(bioField, findsOneWidget);
+      expect(
+        tester.widget<TextField>(nameField).controller!.text,
+        'Nom non enregistré',
+      );
+      expect(
+        tester.widget<TextField>(bioField).controller!.text,
+        'Biographie non enregistrée',
+      );
+      final persisted = await repository.myProfile(displayName: 'Nikie');
+      expect(persisted.displayName, 'Nikie');
+      expect(persisted.bio, isEmpty);
+      expect(persisted.status, TutorProfileStatus.draft);
+      await cubit.close();
+    },
+  );
+
   testWidgets('suspended profile has no publish or hide action', (
     tester,
   ) async {
