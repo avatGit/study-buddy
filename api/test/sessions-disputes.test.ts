@@ -16,6 +16,8 @@ import { University } from '../src/modules/universities/models/university.js';
 const tokenSecret = 'session-disputes-integration-test-secret-32';
 const password = 'correct horse battery staple';
 
+type TestAccount = { userId: string; email: string; token: string };
+
 describe('session lifecycle and admin disputes API', () => {
   let replicaSet: MongoMemoryReplSet | undefined;
   let config: Environment;
@@ -66,7 +68,7 @@ describe('session lifecycle and admin disputes API', () => {
     if (replicaSet) await replicaSet.stop();
   });
 
-  async function createAccount(label = 'User'): Promise<{ userId: string; email: string; token: string }> {
+  async function createAccount(label = 'User'): Promise<TestAccount> {
     accountNumber += 1;
     const email = `sd${accountNumber}@example.test`;
     const res = await request(app)
@@ -76,7 +78,7 @@ describe('session lifecycle and admin disputes API', () => {
     return { userId: res.body.user.id as string, email, token: res.body.accessToken as string };
   }
 
-  async function createAdminAccount(): Promise<{ userId: string; email: string; token: string }> {
+  async function createAdminAccount(): Promise<TestAccount> {
     const acc = await createAccount('Admin');
     await User.updateOne({ _id: acc.userId }, { $set: { role: 'ADMIN' } });
     const login = await request(app)
@@ -91,8 +93,9 @@ describe('session lifecycle and admin disputes API', () => {
     durationMs?: number;
     status?: 'UPCOMING' | 'HELD' | 'NO_SHOW_LEARNER' | 'CANCELLED';
     completedAt?: Date;
+    learner?: TestAccount;
   } = {}) {
-    const learner = await createAccount('Learner');
+    const learner = options.learner ?? (await createAccount('Learner'));
     const tutor = await createAccount('Tutor');
     const subject = await Subject.create({ name: `Subject ${accountNumber}`, code: `SUB${accountNumber}`, isActive: true });
     const tutorProfile = await TutorProfile.create({
@@ -456,6 +459,7 @@ describe('session lifecycle and admin disputes API', () => {
   it('denies non-admin users on admin dispute routes and resolves all 4 outcomes atomically', async () => {
     const regularUser = await createAccount('Regular');
     const admin = await createAdminAccount();
+    const learner = await createAccount('Learner');
 
     // Non-admin receives 403
     expect(
@@ -489,6 +493,7 @@ describe('session lifecycle and admin disputes API', () => {
         startOffsetMs: -3 * 60 * 60 * 1000,
         status: 'HELD',
         completedAt: new Date(Date.now() - 60 * 60 * 1000),
+        learner,
       });
       const opened = await request(app)
         .post(`/api/sessions/${f.session._id.toString()}/disputes`)
