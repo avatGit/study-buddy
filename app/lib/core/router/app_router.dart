@@ -24,7 +24,7 @@ import '../../../features/sessions/presentation/interactions_pages.dart';
 import '../../../features/notifications/presentation/notifications_page.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/session_tokens.dart';
-import '../../../shared/widgets/app_states.dart';
+import '../../../shared/widgets/brand_splash.dart';
 import '../../../shared/widgets/coming_soon_view.dart';
 
 String? authRedirect(AuthState auth, String location) {
@@ -69,10 +69,7 @@ GoRouter createAppRouter(
     redirect: (context, state) =>
         authRedirect(cubit.state, state.matchedLocation),
     routes: [
-      GoRoute(
-        path: '/',
-        builder: (context, state) => const Scaffold(body: LoadingView()),
-      ),
+      GoRoute(path: '/', builder: (context, state) => const BrandSplash()),
       GoRoute(path: '/auth', builder: (context, state) => const AuthPage()),
       GoRoute(
         path: '/v2/:feature',

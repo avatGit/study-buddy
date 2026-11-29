@@ -105,18 +105,11 @@ class _AuthPageState extends State<AuthPage> {
 
   Widget _buildBrand() => Row(
     children: [
-      Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: AppColors.primary,
-          borderRadius: BorderRadius.circular(AppRadii.md),
-        ),
-        child: const Icon(
-          Icons.school_outlined,
-          color: AppColors.onPrimary,
-          size: 21,
-        ),
+      Image.asset(
+        'assets/branding/study-buddy-icon.png',
+        width: 38,
+        height: 42,
+        fit: BoxFit.contain,
       ),
       const SizedBox(width: AppSpacing.sm),
       const Text('StudyBuddy', style: AppTypography.titleLarge),
