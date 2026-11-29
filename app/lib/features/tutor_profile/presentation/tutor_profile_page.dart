@@ -4,10 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../shared/widgets/app_states.dart';
 import '../../tutor_search/domain/tutor.dart';
-import '../../tutor_search/presentation/tutor_profile_page.dart'
-    show TutorProfileContent;
 import '../domain/tutor_profile_repository.dart';
 import 'tutor_profile_cubit.dart';
+import 'tutor_profile_preview_page.dart';
 
 class TutorProfileEditorPage extends StatefulWidget {
   const TutorProfileEditorPage({required this.displayName, super.key});
@@ -408,14 +407,13 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
               label: const Text('Ajouter une exception'),
             ),
             const SizedBox(height: AppSpacing.lg),
-            Text(
-              'Aperçu du profil public',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            Text('Preview', style: Theme.of(context).textTheme.titleLarge),
             OutlinedButton.icon(
-              onPressed: () => _showPreview(profile, state),
+              onPressed: state.saving
+                  ? null
+                  : () => _showPreview(profile, state),
               icon: const Icon(Icons.visibility_outlined),
-              label: const Text('Prévisualiser mon profil'),
+              label: const Text('Preview'),
             ),
             if (missing.isNotEmpty)
               Card(
@@ -468,12 +466,15 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
   TutorProfile _previewProfile(
     OwnedTutorProfile profile,
     TutorEditorState state,
+    String displayName,
+    String bio,
+    TutorStudyLevel studyLevel,
   ) => TutorProfile(
     id: profile.id,
-    displayName: profile.displayName,
-    bio: profile.bio,
+    displayName: displayName,
+    bio: bio,
     universityId: profile.universityId,
-    studyLevel: profile.studyLevel?.wireValue,
+    studyLevel: studyLevel.wireValue,
     subjects: state.subjects
         .where((item) => profile.subjectIds.contains(item.id))
         .map(
@@ -496,26 +497,30 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
   Future<void> _showPreview(
     OwnedTutorProfile profile,
     TutorEditorState state,
-  ) => showDialog<void>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: const Text('Aperçu du profil public'),
-      content: SizedBox(
-        width: 480,
-        height: 520,
-        child: TutorProfileContent(
-          tutor: _previewProfile(profile, state),
-          universities: const [],
+  ) async {
+    final tutor = _previewProfile(
+      profile,
+      state,
+      _name.text.trim(),
+      _bio.text.trim(),
+      _studyLevel,
+    );
+    final missingFields = [
+      if (tutor.bio.trim().isEmpty) 'Biographie',
+      if (tutor.subjects.isEmpty) 'Au moins une matière',
+      if (tutor.availabilities.isEmpty)
+        'Au moins une disponibilité hebdomadaire',
+    ];
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => TutorProfilePreviewPage(
+          tutor: tutor,
+          status: profile.status,
+          missingFields: missingFields,
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Fermer'),
-        ),
-      ],
-    ),
-  );
+    );
+  }
 
   Future<void> _confirmPublish(TutorProfileCubit cubit) async {
     final confirmed = await showDialog<bool>(
