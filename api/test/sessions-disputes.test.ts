@@ -6,6 +6,7 @@ import { createApp } from '../src/app.js';
 import { loadEnvironment, type Environment } from '../src/config/env.js';
 import { AuthSession } from '../src/modules/auth/models/auth-session.js';
 import { User } from '../src/modules/auth/models/user.js';
+import { Notification } from '../src/modules/notifications/models/notification.js';
 import { Dispute } from '../src/modules/disputes/models/dispute.js';
 import { SessionRequest } from '../src/modules/session-requests/models/session-request.js';
 import { isSessionEligibleForReview, Session } from '../src/modules/session-requests/models/session.js';
@@ -46,6 +47,7 @@ describe('session lifecycle and admin disputes API', () => {
       SessionRequest.init(),
       Session.init(),
       Dispute.init(),
+      Notification.init(),
     ]);
   }, 120_000);
 
@@ -59,6 +61,7 @@ describe('session lifecycle and admin disputes API', () => {
       SessionRequest.deleteMany({}),
       Session.deleteMany({}),
       Dispute.deleteMany({}),
+      Notification.deleteMany({}),
     ]);
     app = createApp(config);
   });
@@ -225,6 +228,7 @@ describe('session lifecycle and admin disputes API', () => {
       cancellationReason: 'Schedule conflict',
       cancelledAt: expect.any(String),
     });
+    expect(await Notification.countDocuments({ recipientId: f1.tutor.userId, type: 'SESSION_CANCELLED' })).toBe(1);
 
     const byTutor = await request(app)
       .post(`/api/sessions/${f2.session._id.toString()}/cancel`)
@@ -232,6 +236,7 @@ describe('session lifecycle and admin disputes API', () => {
       .send({ reason: 'Illness' });
     expect(byTutor.status).toBe(200);
     expect(byTutor.body.cancelledBy).toBe(f2.tutor.userId);
+    expect(await Notification.countDocuments({ recipientId: f2.learner.userId, resourceId: f2.session._id, type: 'SESSION_CANCELLED' })).toBe(1);
 
     // Cancellation creates no dispute
     expect(await Dispute.countDocuments({})).toBe(0);
@@ -501,6 +506,9 @@ describe('session lifecycle and admin disputes API', () => {
         .send({ type: 'CONTEST_HELD', reason: `Contest for ${outcome}` });
       expect(opened.status).toBe(201);
       const disputeId = opened.body.id as string;
+      expect(await Notification.countDocuments({ resourceId: disputeId, type: 'DISPUTE_OPENED' })).toBe(2);
+      expect(await Notification.countDocuments({ recipientId: f.tutor.userId, type: 'DISPUTE_OPENED' })).toBe(1);
+      expect(await Notification.countDocuments({ resourceId: disputeId, recipientId: admin.userId, type: 'DISPUTE_OPENED' })).toBe(1);
 
       // Admin detail includes investigation context
       const detail = await request(app)
@@ -524,6 +532,9 @@ describe('session lifecycle and admin disputes API', () => {
         .set('Authorization', `Bearer ${admin.token}`)
         .send({ outcome, rationale: `Verified ${outcome}` });
       expect(res.status).toBe(200);
+      expect(await Notification.countDocuments({ resourceId: disputeId, type: 'DISPUTE_RESOLVED' })).toBe(2);
+      expect(await Notification.countDocuments({ resourceId: disputeId, recipientId: f.learner.userId, type: 'DISPUTE_RESOLVED' })).toBe(1);
+      expect(await Notification.countDocuments({ resourceId: disputeId, recipientId: f.tutor.userId, type: 'DISPUTE_RESOLVED' })).toBe(1);
       expect(res.body).toMatchObject({
         status: 'RESOLVED',
         priorSessionStatus: 'HELD',
@@ -648,6 +659,7 @@ describe('session lifecycle and admin disputes API', () => {
       expect(openFail.status).toBe(500);
       expect(await Dispute.countDocuments({ sessionId: f.session._id })).toBe(0);
       expect((await Session.findById(f.session._id).lean())?.status).toBe('UPCOMING');
+      expect(await Notification.countDocuments({ type: 'DISPUTE_OPENED' })).toBe(0);
     } finally {
       saveSpy.mockRestore();
     }
@@ -658,6 +670,7 @@ describe('session lifecycle and admin disputes API', () => {
       .set('Authorization', `Bearer ${f.learner.token}`)
       .send({ type: 'NO_SHOW_TUTOR', reason: 'Valid open' });
     expect(opened.status).toBe(201);
+    expect(await Notification.countDocuments({ resourceId: opened.body.id, type: 'DISPUTE_OPENED' })).toBe(2);
 
     // 2. Rollback on resolveAdminDispute
     const resolveSaveSpy = vi
@@ -675,6 +688,7 @@ describe('session lifecycle and admin disputes API', () => {
       expect(disputeAfter?.status).toBe('OPEN');
       expect(disputeAfter?.resolution).toBeUndefined();
       expect((await Session.findById(f.session._id).lean())?.status).toBe('DISPUTED');
+      expect(await Notification.countDocuments({ resourceId: opened.body.id, type: 'DISPUTE_RESOLVED' })).toBe(0);
     } finally {
       resolveSaveSpy.mockRestore();
     }

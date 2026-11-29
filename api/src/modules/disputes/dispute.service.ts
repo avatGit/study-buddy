@@ -4,9 +4,10 @@ import { paginatedList, paginationOffset } from '../../common/pagination.js';
 import type { AuthClaims } from '../auth/auth.types.js';
 import { User } from '../auth/models/user.js';
 import { Session } from '../session-requests/models/session.js';
+import { TutorProfile } from '../tutors/models/tutor-profile.js';
+import { recordNotificationEvent } from '../notifications/notification.service.js';
 import { serializeDispute, serializeSession } from '../sessions/session.service.js';
 import { Subject } from '../subjects/models/subject.js';
-import { TutorProfile } from '../tutors/models/tutor-profile.js';
 import type { ListAdminDisputesQuery, ResolveDisputeInput } from './dispute.schemas.js';
 import { Dispute } from './models/dispute.js';
 
@@ -162,6 +163,20 @@ export async function resolveAdminDispute(
         session.set('completedAt', undefined);
       }
       await session.save({ session: mongoSession });
+
+      const tutorProfile = await TutorProfile.findById(session.tutorProfileId)
+        .select('userId')
+        .session(mongoSession)
+        .lean();
+      if (!tutorProfile) throw notFound('Associated tutor profile not found.');
+      await recordNotificationEvent(
+        [session.learnerId, tutorProfile.userId],
+        'DISPUTE_RESOLVED',
+        'DISPUTE',
+        updated._id,
+        updated._id,
+        mongoSession,
+      );
 
       resolvedDispute = updated;
     });
