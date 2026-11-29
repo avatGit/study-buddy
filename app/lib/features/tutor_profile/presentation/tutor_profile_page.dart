@@ -24,8 +24,9 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
   final _date = TextEditingController();
   final _exceptionStart = TextEditingController(text: '09:00');
   final _exceptionEnd = TextEditingController(text: '10:00');
+  final _timeZone = TextEditingController(text: 'Africa/Ouagadougou');
   int _day = 1;
-  String _studyLevel = 'Licence';
+  TutorStudyLevel _studyLevel = TutorStudyLevel.licence;
   bool _blockDay = true;
   bool _initialized = false;
 
@@ -44,6 +45,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
     _date.dispose();
     _exceptionStart.dispose();
     _exceptionEnd.dispose();
+    _timeZone.dispose();
     super.dispose();
   }
 
@@ -57,6 +59,8 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
         _initialized = true;
         _name.text = profile.displayName;
         _bio.text = profile.bio;
+        _studyLevel = profile.studyLevel ?? TutorStudyLevel.licence;
+        if (state.slots.isNotEmpty) _timeZone.text = state.slots.first.timeZone;
       }
       if (state.success != null) {
         ScaffoldMessenger.of(
@@ -166,22 +170,28 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            DropdownButtonFormField<String>(
+            DropdownButtonFormField<TutorStudyLevel>(
               initialValue: _studyLevel,
-              items: const ['Licence', 'Master', 'Doctorat']
-                  .map(
-                    (value) =>
-                        DropdownMenuItem(value: value, child: Text(value)),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                if (value != null) setState(() => _studyLevel = value);
-              },
               decoration: const InputDecoration(labelText: 'Niveau d’étude'),
-            ),
-            Text(
-              'Cette sélection est temporaire : le contrat API ne prévoit pas ce champ.',
-              style: Theme.of(context).textTheme.bodySmall,
+              items: const [
+                DropdownMenuItem(
+                  value: TutorStudyLevel.licence,
+                  child: Text('Licence'),
+                ),
+                DropdownMenuItem(
+                  value: TutorStudyLevel.master,
+                  child: Text('Master'),
+                ),
+                DropdownMenuItem(
+                  value: TutorStudyLevel.doctorat,
+                  child: Text('Doctorat'),
+                ),
+              ],
+              onChanged: state.saving
+                  ? null
+                  : (value) {
+                      if (value != null) setState(() => _studyLevel = value);
+                    },
             ),
             const SizedBox(height: AppSpacing.sm),
             OutlinedButton(
@@ -190,6 +200,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
                   : () => cubit.saveProfile(
                       displayName: _name.text,
                       bio: _bio.text,
+                      studyLevel: _studyLevel,
                     ),
               child: const Text('Enregistrer mon profil'),
             ),
@@ -226,7 +237,13 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
               'Disponibilités hebdomadaires',
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            const Text('Fuseau : Africa/Ouagadougou'),
+            TextField(
+              controller: _timeZone,
+              decoration: const InputDecoration(
+                labelText: 'Fuseau horaire IANA',
+                hintText: 'Africa/Ouagadougou',
+              ),
+            ),
             ...state.slots.map(
               (slot) => Card(
                 child: ListTile(
@@ -305,7 +322,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
                       dayOfWeek: _day,
                       startTime: _start.text,
                       endTime: _end.text,
-                      timeZone: 'Africa/Ouagadougou',
+                      timeZone: _timeZone.text.trim(),
                     ),
               icon: const Icon(Icons.add),
               label: const Text('Ajouter un créneau'),
@@ -314,13 +331,6 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
             Text(
               'Exceptions de date',
               style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const Card(
-              child: ListTile(
-                leading: Icon(Icons.inbox_outlined),
-                title: Text('Demandes reçues'),
-                subtitle: Text('Bientôt disponible'),
-              ),
             ),
             const Text(
               'Une exception bloque une partie de tes disponibilités. Elle ne crée jamais de créneau.',
@@ -390,7 +400,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
                   : () => cubit.addException(
                       date: _date.text,
                       kind: _blockDay ? 'BLOCK_DAY' : 'BLOCK_TIME',
-                      timeZone: 'Africa/Ouagadougou',
+                      timeZone: _timeZone.text.trim(),
                       startTime: _blockDay ? null : _exceptionStart.text,
                       endTime: _blockDay ? null : _exceptionEnd.text,
                     ),
@@ -444,7 +454,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
               FilledButton(
                 onPressed: state.saving || missing.isNotEmpty
                     ? null
-                    : cubit.publish,
+                    : () => _confirmPublish(cubit),
                 child: state.saving
                     ? const CircularProgressIndicator()
                     : const Text('Publier mon profil'),
@@ -463,6 +473,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
     displayName: profile.displayName,
     bio: profile.bio,
     universityId: profile.universityId,
+    studyLevel: profile.studyLevel?.wireValue,
     subjects: state.subjects
         .where((item) => profile.subjectIds.contains(item.id))
         .map(
@@ -505,6 +516,29 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
       ],
     ),
   );
+
+  Future<void> _confirmPublish(TutorProfileCubit cubit) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Publier ton profil ?'),
+        content: const Text(
+          'Ton profil et tes disponibilités seront visibles par les apprenants.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Publier'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) await cubit.publish();
+  }
 
   Future<void> _editSlot(WeeklyAvailability slot) async {
     final start = TextEditingController(text: slot.startTime);

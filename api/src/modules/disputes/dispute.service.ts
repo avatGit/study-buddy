@@ -103,6 +103,32 @@ export async function getAdminDisputeDetail(
   };
 }
 
+/** Participant view deliberately excludes the submitted reason and administrator rationale. */
+export async function getParticipantDisputeDetail(
+  claims: AuthClaims,
+  disputeId: string,
+): Promise<Record<string, unknown>> {
+  if (!Types.ObjectId.isValid(disputeId)) throw notFound();
+  const dispute = await Dispute.findById(disputeId).lean();
+  if (!dispute) throw notFound();
+  const session = await Session.findById(dispute.sessionId).select('learnerId tutorProfileId').lean();
+  if (!session) throw notFound();
+  const profile = await TutorProfile.findById(session.tutorProfileId).select('userId').lean();
+  const isParticipant = session.learnerId.toString() === claims.sub || profile?.userId.toString() === claims.sub;
+  if (!isParticipant) throw notFound();
+  const timestamps = dispute as typeof dispute & { createdAt: Date };
+  return {
+    id: dispute._id.toString(),
+    sessionId: dispute.sessionId.toString(),
+    type: dispute.type,
+    status: dispute.status,
+    createdAt: timestamps.createdAt.toISOString(),
+    ...(dispute.resolution
+      ? { outcome: dispute.resolution.outcome, resolvedAt: dispute.resolution.resolvedAt.toISOString() }
+      : {}),
+  };
+}
+
 export async function resolveAdminDispute(
   claims: AuthClaims,
   disputeId: string,

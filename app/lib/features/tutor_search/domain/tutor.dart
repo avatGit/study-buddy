@@ -15,12 +15,14 @@ class TutorCard {
     this.averageRating,
     this.reviewCount,
     this.universityId,
+    this.studyLevel,
   });
 
   final String id;
   final String displayName;
   final String bio;
   final String? universityId;
+  final String? studyLevel;
   final List<TutorSubject> subjects;
   final double? averageRating;
   final int? reviewCount;
@@ -52,6 +54,7 @@ class TutorProfile extends TutorCard {
     super.reviewCount,
     required this.availabilities,
     super.universityId,
+    super.studyLevel,
   });
 
   final List<TutorAvailability> availabilities;

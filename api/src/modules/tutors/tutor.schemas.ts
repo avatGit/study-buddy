@@ -6,6 +6,7 @@ export const profileInputSchema = z
   .object({
     displayName: z.string().trim().min(1).max(120),
     bio: z.string().trim().max(5000),
+    studyLevel: z.enum(['LICENCE', 'MASTER', 'DOCTORAT']).nullable().optional(),
     universityId: objectIdSchema.nullable().optional(),
   })
   .strict();

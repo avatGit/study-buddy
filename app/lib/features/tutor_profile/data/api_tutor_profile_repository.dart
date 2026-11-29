@@ -24,7 +24,12 @@ class ApiTutorProfileRepository implements TutorProfileRepository {
   @override
   Future<OwnedTutorProfile> myProfile({required String displayName}) async {
     final existing = await existingProfile();
-    return existing ?? saveProfile(displayName: displayName, bio: '');
+    return existing ??
+        saveProfile(
+          displayName: displayName,
+          bio: '',
+          studyLevel: TutorStudyLevel.licence,
+        );
   }
 
   @override
@@ -110,6 +115,7 @@ class ApiTutorProfileRepository implements TutorProfileRepository {
   Future<OwnedTutorProfile> saveProfile({
     required String displayName,
     required String bio,
+    required TutorStudyLevel studyLevel,
     String? universityId,
   }) async {
     try {
@@ -118,6 +124,7 @@ class ApiTutorProfileRepository implements TutorProfileRepository {
         data: {
           'displayName': displayName.trim(),
           'bio': bio.trim(),
+          'studyLevel': studyLevel.wireValue,
           'universityId': ?universityId,
         },
       );
@@ -312,6 +319,7 @@ class ApiTutorProfileRepository implements TutorProfileRepository {
         .whereType<String>()
         .toList(growable: false),
     status: TutorProfileStatusWire.parse(json['status']),
+    studyLevel: TutorStudyLevelWire.parse(json['studyLevel']),
   );
   static AvailabilityException _exception(Map json) => AvailabilityException(
     id: _str(json, 'id'),

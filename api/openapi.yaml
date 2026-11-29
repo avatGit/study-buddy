@@ -455,7 +455,7 @@ paths:
       summary: Create or update the authenticated user's tutor profile
       description: |
         First creation starts as DRAFT and returns 201; updates return 200. Only
-        displayName, bio, and optional universityId are writable. Ownership, status,
+        displayName, bio, optional studyLevel and optional universityId are writable. Ownership, status,
         subject associations, and rating aggregates are server-controlled.
       security:
         - BearerAuth: []
@@ -475,6 +475,11 @@ paths:
                 bio:
                   type: string
                   maxLength: 5000
+                studyLevel:
+                  oneOf:
+                    - $ref: '#/components/schemas/TutorStudyLevel'
+                    - type: 'null'
+                  description: Optional persisted study level; null clears it.
                 universityId:
                   oneOf:
                     - $ref: '#/components/schemas/ObjectId'
@@ -1382,6 +1387,37 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /api/disputes/{id}:
+    get:
+      tags: [Disputes]
+      operationId: getParticipantDispute
+      summary: Read a minimal dispute reference for a session participant
+      description: |
+        Only the learner or assigned tutor may read this DTO. Other callers and
+        missing dispute IDs receive the same 404. The response intentionally
+        excludes the dispute reason, administrator rationale, account details,
+        and investigation context. Administrators use /api/admin/disputes/{id}.
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Minimal dispute status for an authorized participant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParticipantDispute'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/admin/disputes:
     get:
       tags: [AdminDisputes]
@@ -1798,7 +1834,7 @@ components:
             - type: 'null'
     TutorCard:
       type: object
-      required: [id, displayName, bio, universityId, subjects, averageRating, reviewCount]
+      required: [id, displayName, bio, studyLevel, universityId, subjects, averageRating, reviewCount]
       properties:
         id:
           $ref: '#/components/schemas/ObjectId'
@@ -1806,6 +1842,10 @@ components:
           type: string
         bio:
           type: string
+        studyLevel:
+          oneOf:
+            - $ref: '#/components/schemas/TutorStudyLevel'
+            - type: 'null'
         universityId:
           oneOf:
             - $ref: '#/components/schemas/ObjectId'
@@ -1852,7 +1892,7 @@ components:
           description: Valid IANA time-zone identifier.
     PublicTutorProfile:
       type: object
-      required: [id, displayName, bio, universityId, subjects, availabilities]
+      required: [id, displayName, bio, studyLevel, universityId, subjects, availabilities]
       properties:
         id:
           $ref: '#/components/schemas/ObjectId'
@@ -1860,6 +1900,10 @@ components:
           type: string
         bio:
           type: string
+        studyLevel:
+          oneOf:
+            - $ref: '#/components/schemas/TutorStudyLevel'
+            - type: 'null'
         universityId:
           oneOf:
             - $ref: '#/components/schemas/ObjectId'
@@ -1874,7 +1918,7 @@ components:
             $ref: '#/components/schemas/PublicAvailability'
     OwnTutorProfile:
       type: object
-      required: [id, displayName, bio, universityId, subjectIds, status]
+      required: [id, displayName, bio, studyLevel, universityId, subjectIds, status]
       properties:
         id:
           $ref: '#/components/schemas/ObjectId'
@@ -1882,6 +1926,10 @@ components:
           type: string
         bio:
           type: string
+        studyLevel:
+          oneOf:
+            - $ref: '#/components/schemas/TutorStudyLevel'
+            - type: 'null'
         universityId:
           oneOf:
             - $ref: '#/components/schemas/ObjectId'
@@ -1897,6 +1945,32 @@ components:
           type: string
           format: date-time
         updatedAt:
+          type: string
+          format: date-time
+    TutorStudyLevel:
+      type: string
+      enum: [LICENCE, MASTER, DOCTORAT]
+    ParticipantDispute:
+      type: object
+      required: [id, sessionId, type, status, createdAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        sessionId:
+          $ref: '#/components/schemas/ObjectId'
+        type:
+          type: string
+          enum: [NO_SHOW_TUTOR, CONTEST_HELD, CONTEST_NO_SHOW_LEARNER]
+        status:
+          type: string
+          enum: [OPEN, RESOLVED]
+        createdAt:
+          type: string
+          format: date-time
+        outcome:
+          type: string
+          enum: [HELD, NO_SHOW_LEARNER, NO_SHOW_TUTOR, RESOLVED_NO_FAULT]
+        resolvedAt:
           type: string
           format: date-time
     RecurringAvailabilityInput:

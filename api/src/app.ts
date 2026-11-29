@@ -7,7 +7,7 @@ import { requestLogger } from './common/logger.js';
 import type { Environment } from './config/env.js';
 import { createErrorHandler } from './middleware/error-handler.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
-import { createAdminDisputeRouter } from './modules/disputes/dispute.routes.js';
+import { createAdminDisputeRouter, createParticipantDisputeRouter } from './modules/disputes/dispute.routes.js';
 import { createReviewRouter } from './modules/reviews/review.routes.js';
 import { createNotificationRouter } from './modules/notifications/notification.routes.js';
 import { createSessionRequestRouter } from './modules/session-requests/session-request.routes.js';
@@ -41,6 +41,7 @@ export function createApp(config: Environment): Express {
   app.use('/api/notifications', createNotificationRouter(config));
   app.use('/api/session-requests', createSessionRequestRouter(config));
   app.use('/api/sessions', createSessionRouter(config));
+  app.use('/api/disputes', createParticipantDisputeRouter(config));
   app.use('/api/admin/disputes', createAdminDisputeRouter(config));
   app.use('/api/subjects', createSubjectRouter(config));
   app.use('/api/tutors', createTutorRouter(config));

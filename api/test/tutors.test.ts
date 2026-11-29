@@ -261,10 +261,12 @@ describe('tutor profile API', () => {
     const updated = await request(requestApp)
       .put('/api/tutors/me/profile')
       .set('Authorization', `Bearer ${owner.token}`)
-      .send({ displayName: 'Ada Updated', bio: 'Updated bio' });
+      .send({ displayName: 'Ada Updated', bio: 'Updated bio', studyLevel: 'MASTER' });
     expect(updated.status).toBe(200);
     expect(updated.body.id).toBe(created.id);
     expect(updated.body.displayName).toBe('Ada Updated');
+    expect(updated.body.studyLevel).toBe('MASTER');
+    expect((await TutorProfile.findById(created.id))?.studyLevel).toBe('MASTER');
 
     const strangerProfile = await createProfile(stranger.token);
     expect(strangerProfile.response.status).toBe(201);
@@ -317,6 +319,26 @@ describe('tutor profile API', () => {
     expect(cleared.status).toBe(200);
     expect(cleared.body.universityId).toBeNull();
     expect((await User.findById(account.userId))?.universityId).toBeNull();
+  });
+
+  it('validates and persists the optional study-level enum', async () => {
+    const account = await createAccount();
+    const invalid = await request(requestApp)
+      .put('/api/tutors/me/profile')
+      .set('Authorization', `Bearer ${account.token}`)
+      .send({ displayName: 'Tutor', bio: '', studyLevel: 'PHD' });
+    expect(invalid.status).toBe(422);
+
+    const saved = await request(requestApp)
+      .put('/api/tutors/me/profile')
+      .set('Authorization', `Bearer ${account.token}`)
+      .send({ displayName: 'Tutor', bio: '', studyLevel: 'DOCTORAT' });
+    expect(saved.status).toBe(201);
+    expect(saved.body.studyLevel).toBe('DOCTORAT');
+    const read = await request(requestApp)
+      .get('/api/tutors/me/profile')
+      .set('Authorization', `Bearer ${account.token}`);
+    expect(read.body.studyLevel).toBe('DOCTORAT');
   });
 
   it('replaces only active in-scope subject associations and enforces normalized uniqueness', async () => {
@@ -647,6 +669,7 @@ describe('tutor profile API', () => {
       id: scopedProfileId,
       displayName: 'Public Tutor',
       bio: 'Public tutoring biography',
+      studyLevel: null,
       universityId: universityA._id.toString(),
       subjects: expect.arrayContaining([
         { id: globalSubject.toString(), name: 'Public Mathematics' },
@@ -926,7 +949,7 @@ describe('tutor profile API', () => {
     expect(result.body.items.map((item: { id: string }) => item.id)).not.toContain(ownTutorId);
     const card = result.body.items[0];
     expect(Object.keys(card).sort()).toEqual(
-      ['id', 'displayName', 'bio', 'universityId', 'subjects', 'averageRating', 'reviewCount'].sort(),
+      ['id', 'displayName', 'bio', 'studyLevel', 'universityId', 'subjects', 'averageRating', 'reviewCount'].sort(),
     );
     expect(card.subjects).toEqual([
       expect.objectContaining({ id: globalSubject.toString(), name: 'Algebra', universityId: null }),

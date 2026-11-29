@@ -48,12 +48,14 @@ class MockTutorProfileRepository implements TutorProfileRepository {
   Future<OwnedTutorProfile> saveProfile({
     required String displayName,
     required String bio,
+    required TutorStudyLevel studyLevel,
     String? universityId,
   }) async {
     _hasProfile = true;
     _profile = _profile.copy(
       displayName: displayName.trim(),
       bio: bio.trim(),
+      studyLevel: studyLevel,
       universityId: universityId,
     );
     return _profile;
@@ -262,6 +264,7 @@ extension on OwnedTutorProfile {
     String? universityId,
     List<String>? subjectIds,
     TutorProfileStatus? status,
+    TutorStudyLevel? studyLevel,
   }) => OwnedTutorProfile(
     id: id,
     displayName: displayName ?? this.displayName,
@@ -269,5 +272,6 @@ extension on OwnedTutorProfile {
     universityId: universityId ?? this.universityId,
     subjectIds: subjectIds ?? this.subjectIds,
     status: status ?? this.status,
+    studyLevel: studyLevel ?? this.studyLevel,
   );
 }

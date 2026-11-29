@@ -21,6 +21,7 @@ This file records decisions confirmed by the team for StudyBuddy V1. Proposals t
 - A profile may be explicitly published as `ACTIVE` only after a non-empty biography, at least one subject, and at least one availability entry are present.
 - An administrator may set a profile to `SUSPENDED`. Suspended profiles are hidden from new search and cannot receive new requests; existing records and sessions remain available to their participants.
 - Tutors manage recurring weekly availability and date-specific exceptions. Exceptions override recurring availability for the affected period.
+- Tutor profiles store an optional `studyLevel` selected from `LICENCE`, `MASTER`, or `DOCTORAT`. This value is profile data, not proof of academic credentials, and is not required for publication in V1. A missing value on an existing profile is represented as `null` until the owner selects and saves one.
 
 ## Requests and sessions
 
@@ -49,7 +50,6 @@ This file records decisions confirmed by the team for StudyBuddy V1. Proposals t
 - Use MongoDB transactions for multi-document state changes that require atomic consistency. Local and CI MongoDB must support transactions.
 - Enforce object ownership, role checks, university scope and state transitions on the server. Client-side hiding of actions is only a UX measure.
 
-## Items requiring explicit confirmation
+## Scope boundary
 
-- Backend API architecture notes identify GET/PATCH/DELETE routes for a user's own profile and availability as contract completions that may be needed by Flutter. Confirm the exact route list in the API contract before implementation.
-- Confirm whether an administrator interface is part of the Flutter V1 client. Admin API endpoints are planned; the mobile admin UI is not assumed by this decision log.
+- The administrator Flutter dashboard is not part of the student app. The implemented admin dispute API is available to ADMIN accounts; tutor moderation endpoints remain planned.

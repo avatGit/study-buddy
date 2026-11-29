@@ -74,6 +74,7 @@ class TutorProfileCubit extends Cubit<TutorEditorState> {
   Future<void> saveProfile({
     required String displayName,
     required String bio,
+    required TutorStudyLevel studyLevel,
     String? universityId,
   }) {
     final errors = <String, String>{
@@ -97,6 +98,7 @@ class TutorProfileCubit extends Cubit<TutorEditorState> {
       final profile = await _repository.saveProfile(
         displayName: displayName,
         bio: bio,
+        studyLevel: studyLevel,
         universityId: universityId,
       );
       emit(state.copy(profile: profile, success: 'Profil enregistré.'));

@@ -6,6 +6,7 @@ import {
   resolveDisputeSchema,
 } from './dispute.schemas.js';
 import {
+  getParticipantDisputeDetail,
   getAdminDisputeDetail,
   listAdminDisputes,
   resolveAdminDispute,
@@ -19,6 +20,11 @@ const claimsOf = (req: Parameters<RequestHandler>[0]) => {
 export const getAdminDisputes: RequestHandler = async (req, res) => {
   const query = listAdminDisputesQuerySchema.parse(req.query);
   res.status(200).json(await listAdminDisputes(claimsOf(req), query));
+};
+
+export const getParticipantDispute: RequestHandler = async (req, res) => {
+  const id = disputeIdSchema.parse(req.params.id);
+  res.status(200).json(await getParticipantDisputeDetail(claimsOf(req), id));
 };
 
 export const getAdminDispute: RequestHandler = async (req, res) => {
