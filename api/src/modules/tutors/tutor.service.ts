@@ -3,15 +3,8 @@ import { ApiError } from "../../common/api-error.js";
 import type { AuthClaims } from "../auth/auth.types.js";
 import { User } from "../auth/models/user.js";
 import { RecurringAvailability } from "../availability/models/recurring-availability.js";
-import { Subject } from "../subjects/models/subject.js";
+import { Subject, normalizeSubjectNameValue } from "../subjects/models/subject.js";
 import { University } from "../universities/models/university.js";
-import mongoose, { Types } from 'mongoose';
-import { ApiError } from '../../common/api-error.js';
-import type { AuthClaims } from '../auth/auth.types.js';
-import { User } from '../auth/models/user.js';
-import { RecurringAvailability } from '../availability/models/recurring-availability.js';
-import { Subject, normalizeSubjectNameValue } from '../subjects/models/subject.js';
-import { University } from '../universities/models/university.js';
 import type {
   AvailabilityInput,
   AvailabilityPatch,
@@ -157,19 +150,32 @@ export async function replaceOwnSubjects(
         );
       }
 
-      const customSubjects = input.customSubjects?.map((name) => name.trim().replace(/\s+/g, ' '))
-        ?? profile.customSubjects
-        ?? [];
+      const customSubjects =
+        input.customSubjects?.map((name) => name.trim().replace(/\s+/g, " ")) ??
+        profile.customSubjects ??
+        [];
       if (subjectIds.length + customSubjects.length > 5) {
-        throw validationError('customSubjects', 'A tutor can select at most five subjects in total.');
+        throw validationError(
+          "customSubjects",
+          "A tutor can select at most five subjects in total.",
+        );
       }
       const selectedSubjects = await Subject.find({ _id: { $in: subjectIds } })
-        .select('normalizedName')
+        .select("normalizedName")
         .session(session)
         .lean();
-      const catalogNames = new Set(selectedSubjects.map((subject) => subject.normalizedName));
-      if (customSubjects.some((name) => catalogNames.has(normalizeSubjectNameValue(name)))) {
-        throw validationError('customSubjects', 'Use the catalog entry instead of duplicating a catalog subject.');
+      const catalogNames = new Set(
+        selectedSubjects.map((subject) => subject.normalizedName),
+      );
+      if (
+        customSubjects.some((name) =>
+          catalogNames.has(normalizeSubjectNameValue(name)),
+        )
+      ) {
+        throw validationError(
+          "customSubjects",
+          "Use the catalog entry instead of duplicating a catalog subject.",
+        );
       }
 
       profile.subjectIds = subjectIds;
@@ -355,12 +361,10 @@ export async function getPublicTutorProfile(
 ): Promise<Record<string, unknown>> {
   const {
     profile,
-    viewerUniversityId,
     ownerUniversityId,
     ownerAvatarPublicId,
     ownerAvatarVersion,
-  } = await findPublicTutorProfileInScope(viewerClaims, profileId);
-  const { profile, ownerUniversityId } = await findPublishedTutorProfile(
+  } = await findPublishedTutorProfile(
     viewerClaims,
     profileId,
   );
@@ -410,9 +414,7 @@ export async function findPublishedTutorProfile(
   const owner = await User.findById(profile.userId)
     .select("universityId +avatarPublicId +avatarVersion")
     .lean();
-  if (!owner || !isInUniversityScope(owner.universityId, viewer.universityId)) {
-    throw publicProfileNotFound();
-  }
+  if (!owner) throw publicProfileNotFound();
 
   return {
     profile,
@@ -536,7 +538,15 @@ async function findOwnTutorProfile(
 }
 
 function ownProfileResponse(
-  profile: Pick<TutorProfileFields, 'displayName' | 'bio' | 'studyLevel' | 'subjectIds' | 'customSubjects' | 'status'> & {
+  profile: Pick<
+    TutorProfileFields,
+    | "displayName"
+    | "bio"
+    | "studyLevel"
+    | "subjectIds"
+    | "customSubjects"
+    | "status"
+  > & {
     _id: Types.ObjectId;
     userId: Types.ObjectId;
     createdAt?: Date;

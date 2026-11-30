@@ -42,12 +42,9 @@ export async function searchTutors(
   query: TutorSearchQuery,
   cloudName?: string,
 ): Promise<Record<string, unknown>> {
-  const viewer = await User.findById(claims.sub).select("universityId").lean();
+  const viewer = await User.findById(claims.sub).select("_id").lean();
   if (!viewer)
     throw new ApiError(401, "UNAUTHENTICATED", "Authentication is required.");
-  const universityIds = viewer.universityId
-    ? [null, viewer.universityId]
-    : [null];
 
   const subjectId = query.subjectId
     ? new Types.ObjectId(query.subjectId)
@@ -64,7 +61,6 @@ export async function searchTutors(
 
   const match: mongoose.FilterQuery<InstanceType<typeof TutorProfile>> = {
     status: "ACTIVE",
-    userId: { $ne: new Types.ObjectId(claims.sub) },
     ...(subjectId ? { subjectIds: subjectId } : {}),
     ...(query.minRating === undefined || query.minRating === 0
       ? {}
@@ -86,7 +82,6 @@ export async function searchTutors(
       },
     },
     { $unwind: "$owner" },
-    { $match: { "owner.universityId": { $in: universityIds } } },
   ];
 
   if (query.dayOfWeek !== undefined) {
