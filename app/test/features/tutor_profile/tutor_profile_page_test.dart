@@ -7,6 +7,45 @@ import 'package:studybuddy_app/features/tutor_profile/presentation/tutor_profile
 import 'package:studybuddy_app/features/tutor_profile/presentation/tutor_profile_page.dart';
 
 void main() {
+  testWidgets('catalogue subjects are selected from a dropdown', (
+    tester,
+  ) async {
+    final repository = MockTutorProfileRepository();
+    final cubit = TutorProfileCubit(repository);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
+        ),
+        home: Scaffold(
+          body: BlocProvider.value(
+            value: cubit,
+            child: const TutorProfileEditorPage(displayName: 'Nikie'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final selector = find.byType(DropdownButtonFormField<String>);
+    await tester.scrollUntilVisible(
+      find.text('Catalogue des matières'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(selector, findsOneWidget);
+    expect(find.text('Physique'), findsNothing);
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    expect(find.text('Physique'), findsOneWidget);
+    await tester.tap(find.text('Mathématiques').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('selected-subject-math')), findsOneWidget);
+    expect(cubit.state.profile!.subjectIds, contains('math'));
+    await cubit.close();
+  });
+
   testWidgets(
     'draft shows missing publication requirements and saved study level',
     (tester) async {

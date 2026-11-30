@@ -93,6 +93,12 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
         if (profile.subjectIds.isEmpty) 'Au moins une matière',
         if (state.slots.isEmpty) 'Au moins une disponibilité hebdomadaire',
       ];
+      final selectedCatalogSubjects = state.subjects
+          .where((subject) => profile.subjectIds.contains(subject.id))
+          .toList(growable: false);
+      final availableCatalogSubjects = state.subjects
+          .where((subject) => !profile.subjectIds.contains(subject.id))
+          .toList(growable: false);
       return ListView(
         padding: const EdgeInsets.all(AppSpacing.pageMargin),
         children: [
@@ -215,35 +221,71 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
               const EmptyView(
                 message: 'Aucune matière disponible pour le moment.',
               )
+            else if (profile.subjectIds.length +
+                    profile.customSubjects.length >=
+                5)
+              const InputDecorator(
+                decoration: InputDecoration(
+                  labelText: 'Catalogue des matières',
+                ),
+                child: Text('Limite de cinq matières atteinte'),
+              )
             else
-              Wrap(
-                spacing: AppSpacing.xs,
-                runSpacing: AppSpacing.xs,
-                children: state.subjects
+              DropdownButtonFormField<String>(
+                key: ValueKey(
+                  'subject-selector-${profile.subjectIds.join('-')}',
+                ),
+                initialValue: null,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Catalogue des matières',
+                  hintText: 'Choisir une matière',
+                ),
+                items: availableCatalogSubjects
                     .map(
-                      (subject) => FilterChip(
-                        label: Text(subject.name),
-                        selected: profile.subjectIds.contains(subject.id),
-                        onSelected:
-                            state.saving ||
-                                (!profile.subjectIds.contains(subject.id) &&
-                                    profile.subjectIds.length +
-                                            profile.customSubjects.length >=
-                                        5)
-                            ? null
-                            : (selected) {
-                                final ids = [...profile.subjectIds];
-                                selected
-                                    ? ids.add(subject.id)
-                                    : ids.remove(subject.id);
-                                cubit.saveSubjects(
-                                  ids,
-                                  customSubjects: profile.customSubjects,
-                                );
-                              },
+                      (subject) => DropdownMenuItem(
+                        value: subject.id,
+                        child: Text(
+                          subject.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     )
-                    .toList(),
+                    .toList(growable: false),
+                onChanged: state.saving || availableCatalogSubjects.isEmpty
+                    ? null
+                    : (subjectId) {
+                        if (subjectId == null) return;
+                        cubit.saveSubjects([
+                          ...profile.subjectIds,
+                          subjectId,
+                        ], customSubjects: profile.customSubjects);
+                      },
+              ),
+            if (selectedCatalogSubjects.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: selectedCatalogSubjects
+                      .map(
+                        (subject) => InputChip(
+                          key: ValueKey('selected-subject-${subject.id}'),
+                          label: Text(subject.name),
+                          onDeleted: state.saving
+                              ? null
+                              : () => cubit.saveSubjects(
+                                  profile.subjectIds
+                                      .where((id) => id != subject.id)
+                                      .toList(),
+                                  customSubjects: profile.customSubjects,
+                                ),
+                        ),
+                      )
+                      .toList(growable: false),
+                ),
               ),
             Wrap(
               spacing: AppSpacing.xs,
