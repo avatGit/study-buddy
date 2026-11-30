@@ -6,6 +6,7 @@ import { Dispute } from '../disputes/models/dispute.js';
 import { Session } from '../session-requests/models/session.js';
 import { TutorProfile } from '../tutors/models/tutor-profile.js';
 import { User } from '../auth/models/user.js';
+import { Subject } from '../subjects/models/subject.js';
 import { recordNotificationEvent } from '../notifications/notification.service.js';
 import type {
   CancelSessionInput,
@@ -51,6 +52,9 @@ export function serializeSession(doc: {
   cancellationReason?: string | undefined;
   createdAt?: Date;
   updatedAt?: Date;
+  tutorFullName?: string | null | undefined;
+  learnerFullName?: string | null | undefined;
+  subjectName?: string | null | undefined;
 }): Record<string, unknown> {
   return {
     id: doc._id.toString(),
@@ -62,6 +66,9 @@ export function serializeSession(doc: {
     endAt: doc.endAt.toISOString(),
     timeZone: doc.timeZone,
     status: doc.status,
+    ...(doc.tutorFullName ? { tutorFullName: doc.tutorFullName } : {}),
+    ...(doc.learnerFullName ? { learnerFullName: doc.learnerFullName } : {}),
+    ...(doc.subjectName ? { subjectName: doc.subjectName } : {}),
     ...(doc.completedAt ? { completedAt: doc.completedAt.toISOString() } : {}),
     ...(doc.cancelledBy ? { cancelledBy: doc.cancelledBy.toString() } : {}),
     ...(doc.cancelledAt ? { cancelledAt: doc.cancelledAt.toISOString() } : {}),
@@ -180,8 +187,30 @@ export async function listSessions(
     Session.countDocuments(filter),
   ]);
 
+  const profileIds = [...new Set(items.map((item) => item.tutorProfileId.toString()))];
+  const learnerIds = [...new Set(items.map((item) => item.learnerId.toString()))];
+  const subjectIds = [...new Set(items.map((item) => item.subjectId.toString()))];
+  const [profiles, learners, subjects] = await Promise.all([
+    TutorProfile.find({ _id: { $in: profileIds } }).select('_id userId').lean(),
+    User.find({ _id: { $in: learnerIds } }).select('_id fullName').lean(),
+    Subject.find({ _id: { $in: subjectIds } }).select('_id name').lean(),
+  ]);
+  const tutorUserIds = profiles.map((profile) => profile.userId);
+  const tutors = await User.find({ _id: { $in: tutorUserIds } }).select('_id fullName').lean();
+  const tutorNames = new Map(tutors.map((user) => [user._id.toString(), user.fullName]));
+  const tutorByProfile = new Map(
+    profiles.map((profile) => [profile._id.toString(), tutorNames.get(profile.userId.toString())]),
+  );
+  const learnerNames = new Map(learners.map((user) => [user._id.toString(), user.fullName]));
+  const subjectNames = new Map(subjects.map((subject) => [subject._id.toString(), subject.name]));
+
   return paginatedList(
-    items.map((item) => serializeSession(item as Parameters<typeof serializeSession>[0])),
+    items.map((item) => serializeSession({
+      ...(item as Parameters<typeof serializeSession>[0]),
+      tutorFullName: tutorByProfile.get(item.tutorProfileId.toString()),
+      learnerFullName: learnerNames.get(item.learnerId.toString()),
+      subjectName: subjectNames.get(item.subjectId.toString()),
+    })),
     { page: query.page, limit: query.limit },
     total,
   );

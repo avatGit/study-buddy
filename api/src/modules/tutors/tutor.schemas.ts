@@ -13,7 +13,7 @@ export const profileInputSchema = z
 
 export const subjectIdsInputSchema = z
   .object({
-    subjectIds: z.array(objectIdSchema).max(100),
+    subjectIds: z.array(objectIdSchema).max(5, 'A tutor can select at most five subjects.'),
   })
   .strict()
   .refine(({ subjectIds }) => new Set(subjectIds).size === subjectIds.length, {
