@@ -115,7 +115,11 @@ class _TutorProfilePageState extends State<TutorProfilePage> {
     if (chosen == null || !mounted) {
       return;
     }
-    final firstDate = DateTime.now().add(const Duration(days: 1));
+    final minimumStart = minimumSessionStart();
+    final firstDate = sessionDateInZone(
+      minimumStart,
+      tutor.availabilities.first.timeZone,
+    );
     final date = await showDatePicker(
       context: context,
       initialDate: firstDate,
@@ -155,12 +159,32 @@ class _TutorProfilePageState extends State<TutorProfilePage> {
           );
     if (slot == null || !mounted) return;
     final timeParts = slot.startTime.split(':').map(int.parse).toList();
+    final currentMinimumStart = minimumSessionStart();
+    final earliestTime = sessionTimeInZone(currentMinimumStart, slot.timeZone);
+    final earliestDate = sessionDateInZone(currentMinimumStart, slot.timeZone);
+    final sameDayAsMinimum =
+        date.year == earliestDate.year &&
+        date.month == earliestDate.month &&
+        date.day == earliestDate.day;
+    final slotStartMinutes = _minutes(slot.startTime);
+    final earliestMinutes = earliestTime.hour * 60 + earliestTime.minute;
+    final initialTime = sameDayAsMinimum && earliestMinutes > slotStartMinutes
+        ? earliestTime
+        : TimeOfDay(hour: timeParts[0], minute: timeParts[1]);
     final time = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay(hour: timeParts[0], minute: timeParts[1]),
+      initialTime: initialTime,
     );
     if (time == null || !mounted) return;
     final start = utcDateTimeForZone(date, time, slot.timeZone);
+    if (start.isBefore(minimumSessionStart())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('La séance doit commencer dans au moins 5 minutes.'),
+        ),
+      );
+      return;
+    }
     final slotStart = _minutes(slot.startTime);
     final slotEnd = _minutes(slot.endTime);
     final selectedStart = time.hour * 60 + time.minute;

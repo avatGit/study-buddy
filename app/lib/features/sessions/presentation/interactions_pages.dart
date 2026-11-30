@@ -396,20 +396,51 @@ class _SessionsPageState extends State<SessionsPage> {
 
   Future<void> _counter(SessionRequestRecord request) async {
     final initial = dateTimeInZone(request.startAt, request.timeZone);
-    final firstDate = DateTime.now().add(const Duration(days: 1));
+    final minimumStart = minimumSessionStart();
+    final firstDate = sessionDateInZone(minimumStart, request.timeZone);
+    final initialDate = initial.isAfter(minimumStart)
+        ? DateTime(initial.year, initial.month, initial.day)
+        : firstDate;
     final date = await showDatePicker(
       context: context,
-      initialDate: initial.isAfter(firstDate) ? initial : firstDate,
+      initialDate: initialDate,
       firstDate: firstDate,
       lastDate: firstDate.add(const Duration(days: 90)),
     );
     if (date == null || !mounted) return;
+    final currentMinimumStart = minimumSessionStart();
+    final earliestDate = sessionDateInZone(
+      currentMinimumStart,
+      request.timeZone,
+    );
+    final earliestTime = sessionTimeInZone(
+      currentMinimumStart,
+      request.timeZone,
+    );
+    final sameDayAsMinimum =
+        date.year == earliestDate.year &&
+        date.month == earliestDate.month &&
+        date.day == earliestDate.day;
+    final initialTime =
+        sameDayAsMinimum &&
+            (initial.hour * 60 + initial.minute) <
+                earliestTime.hour * 60 + earliestTime.minute
+        ? earliestTime
+        : TimeOfDay.fromDateTime(initial);
     final time = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.fromDateTime(initial),
+      initialTime: initialTime,
     );
     if (time == null || !mounted) return;
     final startAt = utcDateTimeForZone(date, time, request.timeZone);
+    if (startAt.isBefore(minimumSessionStart())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('La séance doit commencer dans au moins 5 minutes.'),
+        ),
+      );
+      return;
+    }
     final duration = request.endAt.difference(request.startAt);
     await _act(
       () => widget.repository.counterPropose(
