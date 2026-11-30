@@ -9,27 +9,36 @@ class MainShell extends StatelessWidget {
 
   final StatefulNavigationShell navigationShell;
 
-  static const _destinations = [
-    NavigationDestination(
-      icon: Icon(Icons.home_outlined),
-      selectedIcon: Icon(Icons.home),
-      label: 'Accueil',
-    ),
-    NavigationDestination(icon: Icon(Icons.search), label: 'Rechercher'),
-    NavigationDestination(
-      icon: Icon(Icons.event_note_outlined),
-      selectedIcon: Icon(Icons.event_note),
-      label: 'Mes séances',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.person_outline),
-      selectedIcon: Icon(Icons.person),
-      label: 'Profil',
-    ),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final compact = screenWidth < 400;
+    final veryNarrow = screenWidth < 340;
+    final destinations = [
+      NavigationDestination(
+        icon: const Icon(Icons.home_outlined),
+        selectedIcon: const Icon(Icons.home),
+        label: veryNarrow ? 'Acc…' : 'Accueil',
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.search),
+        label: compact ? 'Rech…' : 'Rechercher',
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.event_note_outlined),
+        selectedIcon: const Icon(Icons.event_note),
+        label: veryNarrow
+            ? 'Séanc…'
+            : compact
+            ? 'Séances'
+            : 'Mes séances',
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.person_outline),
+        selectedIcon: const Icon(Icons.person),
+        label: veryNarrow ? 'Prof…' : 'Profil',
+      ),
+    ];
     final location = GoRouterState.of(context).matchedLocation;
     final profileOpen = location.startsWith('/search/tutors/');
     final title = switch (navigationShell.currentIndex) {
@@ -60,7 +69,10 @@ class MainShell extends StatelessWidget {
       body: ResponsiveContent(child: navigationShell),
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,
-        destinations: _destinations,
+        labelBehavior: compact
+            ? NavigationDestinationLabelBehavior.onlyShowSelected
+            : NavigationDestinationLabelBehavior.alwaysShow,
+        destinations: destinations,
         onDestinationSelected: (index) => navigationShell.goBranch(
           index,
           initialLocation: index == navigationShell.currentIndex,
