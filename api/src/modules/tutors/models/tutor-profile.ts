@@ -9,6 +9,7 @@ export interface TutorProfileFields {
   bio: string;
   studyLevel?: TutorStudyLevel;
   subjectIds: Types.ObjectId[];
+  customSubjects: string[];
   status: TutorProfileStatus;
   averageRating: number;
   reviewCount: number;
@@ -31,6 +32,7 @@ const tutorProfileSchema = new Schema<TutorProfileFields>(
         ref: 'Subject',
       },
     ],
+    customSubjects: { type: [String], default: [] },
     status: {
       type: String,
       enum: ['DRAFT', 'ACTIVE', 'SUSPENDED'],

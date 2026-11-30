@@ -9,10 +9,12 @@ import { TutorProfile } from './models/tutor-profile.js';
 
 type TutorCardSource = {
   _id: Types.ObjectId;
+  isOwnProfile: boolean;
   displayName: string;
   bio: string;
   studyLevel?: 'LICENCE' | 'MASTER' | 'DOCTORAT';
   subjectIds: Types.ObjectId[];
+  customSubjects: string[];
   averageRating: number;
   reviewCount: number;
   universityId: Types.ObjectId | null;
@@ -33,9 +35,8 @@ export async function searchTutors(
   claims: AuthClaims,
   query: TutorSearchQuery,
 ): Promise<Record<string, unknown>> {
-  const viewer = await User.findById(claims.sub).select('universityId').lean();
+  const viewer = await User.findById(claims.sub).select('_id').lean();
   if (!viewer) throw new ApiError(401, 'UNAUTHENTICATED', 'Authentication is required.');
-  const universityIds = viewer.universityId ? [null, viewer.universityId] : [null];
 
   const subjectId = query.subjectId ? new Types.ObjectId(query.subjectId) : undefined;
   if (
@@ -43,7 +44,6 @@ export async function searchTutors(
     !(await Subject.exists({
       _id: subjectId,
       isActive: true,
-      universityId: { $in: universityIds },
     }))
   ) {
     return paginatedList([], query, 0);
@@ -51,7 +51,6 @@ export async function searchTutors(
 
   const match: mongoose.FilterQuery<InstanceType<typeof TutorProfile>> = {
     status: 'ACTIVE',
-    userId: { $ne: new Types.ObjectId(claims.sub) },
     ...(subjectId ? { subjectIds: subjectId } : {}),
     ...(query.minRating === undefined || query.minRating === 0
       ? {}
@@ -71,7 +70,6 @@ export async function searchTutors(
       },
     },
     { $unwind: '$owner' },
-    { $match: { 'owner.universityId': { $in: universityIds } } },
   ];
 
   if (query.dayOfWeek !== undefined) {
@@ -117,10 +115,12 @@ export async function searchTutors(
         {
           $project: {
             _id: 1,
+            isOwnProfile: { $eq: ['$userId', new Types.ObjectId(claims.sub)] },
             displayName: 1,
             bio: 1,
             studyLevel: 1,
             subjectIds: 1,
+            customSubjects: { $ifNull: ['$customSubjects', []] },
             averageRating: 1,
             reviewCount: 1,
             universityId: { $ifNull: ['$owner.universityId', null] },
@@ -137,7 +137,6 @@ export async function searchTutors(
     ? await Subject.find({
         _id: { $in: subjectIds },
         isActive: true,
-        universityId: { $in: universityIds },
       })
         .select('name normalizedName code universityId')
         .sort({ normalizedName: 1, _id: 1 })
@@ -149,9 +148,11 @@ export async function searchTutors(
   );
   const items = profiles.map((profile) => ({
     id: profile._id.toString(),
+    isOwnProfile: profile.isOwnProfile,
     displayName: profile.displayName,
     bio: profile.bio,
     studyLevel: profile.studyLevel ?? null,
+    customSubjects: profile.customSubjects ?? [],
     universityId: profile.universityId?.toString() ?? null,
     subjects: profile.subjectIds
       .map((id) => subjectsById.get(id.toString()))

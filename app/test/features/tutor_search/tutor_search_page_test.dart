@@ -70,6 +70,41 @@ void main() {
     );
   });
 
+  testWidgets('rating and weekly availability filters change tutor results', (
+    tester,
+  ) async {
+    final cubit = TutorSearchCubit(MockTutorSearchRepository());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BlocProvider.value(
+          value: cubit,
+          child: const Scaffold(body: TutorSearchPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Filtres'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(DropdownButtonFormField<double?>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('4,0 et plus').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<int?>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Vendredi').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Appliquer les filtres'));
+    await tester.pumpAndSettle();
+
+    expect(cubit.state.filters.minRating, 4.0);
+    expect(cubit.state.filters.dayOfWeek, 5);
+    expect(cubit.state.total, 1);
+    expect(find.text('Maya Lin'), findsOneWidget);
+    expect(find.text('Marcus Vance'), findsNothing);
+    await cubit.close();
+  });
+
   testWidgets('shows the tutor biography, subject and weekly availability', (
     tester,
   ) async {

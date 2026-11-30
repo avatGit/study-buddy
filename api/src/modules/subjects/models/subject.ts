@@ -35,7 +35,7 @@ subjectSchema.index({ universityId: 1, normalizedName: 1 }, { unique: true });
 subjectSchema.index({ isActive: 1, universityId: 1, normalizedName: 1, _id: 1 });
 
 export function normalizeSubjectNameValue(name: string): string {
-  return name.normalize('NFKC').trim().toLowerCase();
+  return name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 }
 
 const existingModel = mongoose.models.Subject as Model<SubjectFields> | undefined;

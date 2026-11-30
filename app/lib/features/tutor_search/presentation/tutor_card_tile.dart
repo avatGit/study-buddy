@@ -58,13 +58,18 @@ class TutorCardTile extends StatelessWidget {
             Wrap(
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.xs,
-              children: tutor.subjects
-                  .map((subject) => Chip(label: Text(subject.name)))
-                  .toList(growable: false),
+              children: [
+                ...tutor.subjects.map(
+                  (subject) => Chip(label: Text(subject.name)),
+                ),
+                ...tutor.customSubjects.map(
+                  (subject) => Chip(label: Text(subject)),
+                ),
+              ],
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'Niveau d’étude : Bientôt disponible',
+              'Niveau d’étude : ${_studyLevelLabel(tutor.studyLevel)}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const Divider(),
@@ -73,7 +78,9 @@ class TutorCardTile extends StatelessWidget {
               child: TextButton.icon(
                 onPressed: onTap,
                 icon: const Icon(Icons.arrow_forward),
-                label: const Text('Voir le profil'),
+                label: Text(
+                  tutor.isOwnProfile ? 'Gérer mon profil' : 'Voir le profil',
+                ),
               ),
             ),
           ],
@@ -82,6 +89,13 @@ class TutorCardTile extends StatelessWidget {
     ),
   );
 }
+
+String _studyLevelLabel(String? value) => switch (value) {
+  'LICENCE' => 'Licence',
+  'MASTER' => 'Master',
+  'DOCTORAT' => 'Doctorat',
+  _ => 'Non renseigné',
+};
 
 String universityLabel(String? id, List<UniversityOption> universities) {
   if (id == null) return 'Profil ouvert à tous les établissements';

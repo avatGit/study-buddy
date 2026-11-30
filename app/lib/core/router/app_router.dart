@@ -197,6 +197,8 @@ GoRouter createAppRouter(
                     : SessionsPage(
                         repository: interactions,
                         user: cubit.state.user!,
+                        upcomingOnly:
+                            state.uri.queryParameters['view'] == 'upcoming',
                         resourceType: state.uri.queryParameters['resourceType'],
                         resourceId: state.uri.queryParameters['resourceId'],
                       ),

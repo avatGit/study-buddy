@@ -8,7 +8,6 @@ import '../../../core/theme/app_spacing.dart';
 import '../../tutor_profile/domain/tutor_profile_repository.dart';
 import '../../tutor_search/domain/tutor.dart';
 import '../../tutor_search/domain/tutor_search_repository.dart';
-import '../../tutor_search/presentation/tutor_card_tile.dart';
 import 'home_cubit.dart';
 
 class LearnerHomePage extends StatefulWidget {
@@ -82,16 +81,9 @@ class _LearnerHomeContent extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             const _UpcomingSessionsBlock(),
             const SizedBox(height: AppSpacing.lg),
-            _sectionHeading(
-              context,
-              'Tuteurs à découvrir',
-              action: TextButton(
-                onPressed: () => context.go('/search'),
-                child: const Text('Voir tout'),
-              ),
-            ),
+            _sectionHeading(context, 'Découvrir des tuteurs'),
             const SizedBox(height: AppSpacing.sm),
-            _tutorsSection(context, state, cubit),
+            _tutorDiscoveryCard(context),
             const SizedBox(height: AppSpacing.lg),
             _tutorProfileCard(context, state, cubit),
           ],
@@ -203,81 +195,23 @@ class _LearnerHomeContent extends StatelessWidget {
             .toList(growable: false),
       );
 
-  Widget _tutorsSection(
-    BuildContext context,
-    HomeState state,
-    HomeCubit cubit,
-  ) {
-    final resource = state.tutors;
-    if (resource.failure != null && !resource.loaded) {
-      return _retryCard(resource.failure!.message, cubit.loadTutors);
-    }
-    if (resource.loading && !resource.loaded) {
-      return const _SectionLoading(label: 'Chargement des tuteurs…');
-    }
-    final tutors = resource.data ?? const <TutorCard>[];
-    if (resource.failure != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _retryCard(resource.failure!.message, cubit.loadTutors),
-          if (tutors.isNotEmpty) ..._tutorCards(context, state, tutors),
-        ],
-      );
-    }
-    if (tutors.isEmpty) {
-      return _emptyTutors(context);
-    }
-    return Column(
-      children: _tutorCards(context, state, tutors.take(2).toList()),
-    );
-  }
-
-  List<Widget> _tutorCards(
-    BuildContext context,
-    HomeState state,
-    List<TutorCard> tutors,
-  ) => tutors
-      .map(
-        (tutor) => Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-          child: TutorCardTile(
-            tutor: tutor,
-            universities: state.universities.data ?? const [],
-            onTap: () => context.push('/search/tutors/${tutor.id}'),
+  Widget _tutorDiscoveryCard(BuildContext context) => Card(
+    clipBehavior: Clip.antiAlias,
+    child: Semantics(
+      button: true,
+      label: 'Découvrir les tuteurs',
+      child: InkWell(
+        key: const ValueKey('tutor-discovery-banner'),
+        onTap: () => context.go('/search'),
+        child: AspectRatio(
+          aspectRatio: 1672 / 1000,
+          child: Image.asset(
+            'assets/branding/tutor-discovery-banner.png',
+            width: double.infinity,
+            fit: BoxFit.cover,
+            excludeFromSemantics: true,
           ),
         ),
-      )
-      .toList(growable: false);
-
-  Widget _emptyTutors(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        children: [
-          const Icon(Icons.person_search_outlined, size: 40),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Aucun tuteur actif pour le moment.',
-            style: Theme.of(context).textTheme.titleMedium,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          const Text(
-            'Tu peux consulter les profils visibles dans ton périmètre.',
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          FilledButton(
-            onPressed: () => context.go('/search'),
-            child: const Text('Rechercher des tuteurs'),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          const OutlinedButton(
-            onPressed: null,
-            child: Text('Bientôt disponible'),
-          ),
-        ],
       ),
     ),
   );
@@ -362,51 +296,36 @@ class _UpcomingSessionsBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Row(
-        children: [
-          Icon(
-            Icons.event_note_outlined,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Bientôt disponible',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                const Text('Tes prochaines séances seront disponibles en V2.'),
-              ],
+    child: InkWell(
+      borderRadius: BorderRadius.circular(AppRadii.lg),
+      onTap: () => context.go('/sessions?view=upcoming'),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Row(
+          children: [
+            Icon(
+              Icons.event_note_outlined,
+              color: Theme.of(context).colorScheme.primary,
             ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _SectionLoading extends StatelessWidget {
-  const _SectionLoading({required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Row(
-        children: [
-          const SizedBox.square(
-            dimension: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Text(label),
-        ],
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Voir mes rendez-vous',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  const Text(
+                    'Consulte tes prochaines séances et retrouve les détails de tes rendez-vous.',
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right),
+          ],
+        ),
       ),
     ),
   );

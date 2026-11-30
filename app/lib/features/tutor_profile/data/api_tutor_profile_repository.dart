@@ -135,11 +135,14 @@ class ApiTutorProfileRepository implements TutorProfileRepository {
   }
 
   @override
-  Future<OwnedTutorProfile> saveSubjects(List<String> subjectIds) async {
+  Future<OwnedTutorProfile> saveSubjects(
+    List<String> subjectIds, {
+    List<String> customSubjects = const [],
+  }) async {
     try {
       final response = await _client.dio.put<Object?>(
         ApiPaths.myTutorSubjects,
-        data: {'subjectIds': subjectIds},
+        data: {'subjectIds': subjectIds, 'customSubjects': customSubjects},
       );
       return _profile(_map(response.data));
     } on DioException catch (error) {
@@ -316,6 +319,9 @@ class ApiTutorProfileRepository implements TutorProfileRepository {
     bio: _str(json, 'bio'),
     universityId: json['universityId'] as String?,
     subjectIds: (json['subjectIds'] as List? ?? const [])
+        .whereType<String>()
+        .toList(growable: false),
+    customSubjects: (json['customSubjects'] as List? ?? const [])
         .whereType<String>()
         .toList(growable: false),
     status: TutorProfileStatusWire.parse(json['status']),

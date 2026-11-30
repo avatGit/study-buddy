@@ -55,7 +55,7 @@ class ApiTutorSearchRepository implements TutorSearchRepository {
       do {
         final response = await _client.dio.get<Object?>(
           ApiPaths.subjects,
-          queryParameters: {'page': page, 'limit': 100},
+          queryParameters: {'page': page, 'limit': 100, 'scope': 'all'},
         );
         final body = response.data;
         if (body is! Map || body['items'] is! List || body['total'] is! num) {
