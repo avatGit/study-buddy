@@ -87,6 +87,45 @@ void main() {
     await cubit.close();
   });
 
+  testWidgets('a custom subject is retained after a successful save', (
+    tester,
+  ) async {
+    final cubit = TutorProfileCubit(MockTutorProfileRepository());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BlocProvider.value(
+            value: cubit,
+            child: const TutorProfileEditorPage(displayName: 'Nikie'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Autres'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Autres'));
+    await tester.pumpAndSettle();
+    final field = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.labelText == 'Autre matière',
+    );
+    await tester.enterText(field, 'Algorithmique avancée');
+    await tester.tap(find.byTooltip('Ajouter la matière'));
+    await tester.pumpAndSettle();
+
+    expect(
+      cubit.state.profile!.customSubjects,
+      contains('Algorithmique avancée'),
+    );
+    expect(find.text('Algorithmique avancée'), findsOneWidget);
+    await cubit.close();
+  });
+
   testWidgets(
     'draft shows missing publication requirements and saved study level',
     (tester) async {
