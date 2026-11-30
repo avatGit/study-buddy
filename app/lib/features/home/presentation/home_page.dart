@@ -362,10 +362,13 @@ class _UpcomingSessionsBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Row(
-        children: [
+    child: InkWell(
+      borderRadius: BorderRadius.circular(AppRadii.lg),
+      onTap: () => context.go('/sessions?view=upcoming'),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Row(
+          children: [
           Icon(
             Icons.event_note_outlined,
             color: Theme.of(context).colorScheme.primary,
@@ -376,15 +379,17 @@ class _UpcomingSessionsBlock extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Bientôt disponible',
+                  'Mes prochaines séances',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: AppSpacing.xs),
-                const Text('Tes prochaines séances seront disponibles en V2.'),
+                const Text('Consulte tes prochaines séances et retrouve les détails de tes rendez-vous.'),
               ],
             ),
           ),
-        ],
+            const Icon(Icons.chevron_right),
+          ],
+        ),
       ),
     ),
   );

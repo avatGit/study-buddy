@@ -58,6 +58,9 @@ class SessionRecord {
     required this.endAt,
     required this.timeZone,
     required this.status,
+    this.tutorFullName,
+    this.learnerFullName,
+    this.subjectName,
     this.cancellationReason,
     this.completedAt,
   });
@@ -71,6 +74,9 @@ class SessionRecord {
   final DateTime endAt;
   final String timeZone;
   final String status;
+  final String? tutorFullName;
+  final String? learnerFullName;
+  final String? subjectName;
   final String? cancellationReason;
   final DateTime? completedAt;
 
@@ -84,6 +90,9 @@ class SessionRecord {
     endAt: DateTime.parse(json['endAt'] as String),
     timeZone: json['timeZone'] as String,
     status: json['status'] as String,
+    tutorFullName: json['tutorFullName'] as String?,
+    learnerFullName: json['learnerFullName'] as String?,
+    subjectName: json['subjectName'] as String?,
     cancellationReason: json['cancellationReason'] as String?,
     completedAt: json['completedAt'] == null
         ? null
