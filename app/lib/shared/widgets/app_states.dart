@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import 'app_button.dart';
 
@@ -13,14 +12,14 @@ class LoadingView extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const CircularProgressIndicator(color: AppColors.primary),
+        CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
         if (label case final text?) ...[
           const SizedBox(height: AppSpacing.md),
           Text(
             text,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: AppColors.onSurface),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
           ),
         ],
       ],
@@ -43,9 +42,9 @@ class ErrorView extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: AppColors.onSurface),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
           ),
           const SizedBox(height: AppSpacing.lg),
           AppButton(label: 'Réessayer', onPressed: onRetry, secondary: true),
@@ -66,9 +65,9 @@ class EmptyView extends StatelessWidget {
       child: Text(
         message,
         textAlign: TextAlign.center,
-        style: Theme.of(
-          context,
-        ).textTheme.bodyMedium?.copyWith(color: AppColors.onSurface),
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          color: Theme.of(context).colorScheme.onSurface,
+        ),
       ),
     ),
   );
@@ -79,7 +78,7 @@ void showSuccessMessage(BuildContext context, String message) {
     SnackBar(
       content: Text(
         message,
-        style: const TextStyle(color: AppColors.inverseOnSurface),
+        style: TextStyle(color: Theme.of(context).colorScheme.onInverseSurface),
       ),
     ),
   );

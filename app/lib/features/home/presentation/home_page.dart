@@ -293,7 +293,7 @@ class _LearnerHomeContent extends StatelessWidget {
         ? 'Devenir tuteur'
         : 'Gérer mon profil tuteur';
     Future<void> action() async {
-      await context.push('/profile');
+      await context.push('/profile/tutor');
       if (context.mounted) await cubit.loadOwnedProfile();
     }
 
@@ -334,11 +334,12 @@ class _LearnerHomeContent extends StatelessWidget {
     BuildContext context,
     String title, {
     Widget? action,
-  }) => Row(
+  }) => Wrap(
+    alignment: WrapAlignment.spaceBetween,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    runSpacing: AppSpacing.xs,
     children: [
-      Expanded(
-        child: Text(title, style: Theme.of(context).textTheme.titleLarge),
-      ),
+      Text(title, style: Theme.of(context).textTheme.titleLarge),
       ?action,
     ],
   );

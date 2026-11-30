@@ -123,15 +123,7 @@ class _SessionsPageState extends State<SessionsPage> {
       if (requests.isEmpty && sessions.isEmpty) {
         return Column(
           children: [
-            SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 0, label: Text('Envoyées')),
-                ButtonSegment(value: 1, label: Text('Reçues')),
-                ButtonSegment(value: 2, label: Text('Séances')),
-              ],
-              selected: {_filter},
-              onSelectionChanged: (v) => setState(() => _filter = v.first),
-            ),
+            _filterSelector(),
             const Expanded(
               child: EmptyView(message: 'Aucune demande ou séance ici.'),
             ),
@@ -143,15 +135,7 @@ class _SessionsPageState extends State<SessionsPage> {
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.md),
           children: [
-            SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 0, label: Text('Envoyées')),
-                ButtonSegment(value: 1, label: Text('Reçues')),
-                ButtonSegment(value: 2, label: Text('Séances')),
-              ],
-              selected: {_filter},
-              onSelectionChanged: (v) => setState(() => _filter = v.first),
-            ),
+            _filterSelector(),
             const SizedBox(height: AppSpacing.sm),
             if (_filter < 2)
               ...requests.map((item) => _requestCard(item, _filter == 1)),
@@ -160,6 +144,23 @@ class _SessionsPageState extends State<SessionsPage> {
         ),
       );
     },
+  );
+
+  Widget _filterSelector() => Wrap(
+    spacing: AppSpacing.sm,
+    runSpacing: AppSpacing.xs,
+    children: [
+      for (final (index, label) in const [
+        (0, 'Envoyées'),
+        (1, 'Reçues'),
+        (2, 'Séances'),
+      ])
+        ChoiceChip(
+          label: Text(label),
+          selected: _filter == index,
+          onSelected: (_) => setState(() => _filter = index),
+        ),
+    ],
   );
 
   Widget _requestCard(SessionRequestRecord request, bool tutorView) => Card(

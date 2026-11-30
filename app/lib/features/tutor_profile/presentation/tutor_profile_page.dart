@@ -250,8 +250,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
                     '${_dayName(slot.dayOfWeek)} · ${slot.startTime}–${slot.endTime}',
                   ),
                   subtitle: Text(slot.timeZone),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  trailing: Wrap(
                     children: [
                       IconButton(
                         tooltip: 'Modifier',
@@ -274,42 +273,37 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
               const EmptyView(
                 message: 'Ajoute au moins un créneau hebdomadaire.',
               ),
-            Row(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: DropdownButtonFormField<int>(
-                    initialValue: _day,
-                    decoration: const InputDecoration(labelText: 'Jour'),
-                    items: List.generate(
-                      7,
-                      (index) => DropdownMenuItem(
-                        value: index,
-                        child: Text(_dayName(index)),
-                      ),
-                    ).toList(),
-                    onChanged: (value) {
-                      if (value != null) setState(() => _day = value);
-                    },
+                DropdownButtonFormField<int>(
+                  initialValue: _day,
+                  decoration: const InputDecoration(labelText: 'Jour'),
+                  items: List.generate(
+                    7,
+                    (index) => DropdownMenuItem(
+                      value: index,
+                      child: Text(_dayName(index)),
+                    ),
+                  ).toList(),
+                  onChanged: (value) {
+                    if (value != null) setState(() => _day = value);
+                  },
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                TextField(
+                  controller: _start,
+                  decoration: const InputDecoration(
+                    labelText: 'Début',
+                    hintText: '09:00',
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: TextField(
-                    controller: _start,
-                    decoration: const InputDecoration(
-                      labelText: 'Début',
-                      hintText: '09:00',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: TextField(
-                    controller: _end,
-                    decoration: const InputDecoration(
-                      labelText: 'Fin',
-                      hintText: '11:00',
-                    ),
+                const SizedBox(height: AppSpacing.sm),
+                TextField(
+                  controller: _end,
+                  decoration: const InputDecoration(
+                    labelText: 'Fin',
+                    hintText: '11:00',
                   ),
                 ),
               ],
@@ -340,8 +334,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
                   title: Text(
                     '${item.date} · ${item.kind == 'BLOCK_DAY' ? 'Journée entière' : '${item.startTime}–${item.endTime}'}',
                   ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  trailing: Wrap(
                     children: [
                       IconButton(
                         tooltip: 'Modifier',
@@ -376,20 +369,17 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
               onChanged: (value) => setState(() => _blockDay = value),
             ),
             if (!_blockDay)
-              Row(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _exceptionStart,
-                      decoration: const InputDecoration(labelText: 'Début'),
-                    ),
+                  TextField(
+                    controller: _exceptionStart,
+                    decoration: const InputDecoration(labelText: 'Début'),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: TextField(
-                      controller: _exceptionEnd,
-                      decoration: const InputDecoration(labelText: 'Fin'),
-                    ),
+                  const SizedBox(height: AppSpacing.sm),
+                  TextField(
+                    controller: _exceptionEnd,
+                    decoration: const InputDecoration(labelText: 'Fin'),
                   ),
                 ],
               ),

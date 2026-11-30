@@ -34,6 +34,8 @@ class ApiClient {
     dio.close(force: true);
     _bareDio.close(force: true);
   }
+
+  void cancelPendingRequests() => _tokens.cancelPendingRequests();
 }
 
 class _AuthInterceptor extends Interceptor {
@@ -46,6 +48,9 @@ class _AuthInterceptor extends Interceptor {
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    final cancelToken = options.cancelToken ?? CancelToken();
+    options.cancelToken = cancelToken;
+    _tokens.registerRequest(cancelToken);
     final token = _tokens.accessToken;
     if (token != null && !_isPublicAuth(options.path)) {
       options.headers['Authorization'] = 'Bearer $token';
@@ -54,11 +59,23 @@ class _AuthInterceptor extends Interceptor {
   }
 
   @override
+  void onResponse(
+    Response<Object?> response,
+    ResponseInterceptorHandler handler,
+  ) {
+    final token = response.requestOptions.cancelToken;
+    if (token != null) _tokens.completeRequest(token);
+    handler.next(response);
+  }
+
+  @override
   Future<void> onError(
     DioException error,
     ErrorInterceptorHandler handler,
   ) async {
     final request = error.requestOptions;
+    final cancelToken = request.cancelToken;
+    if (cancelToken != null) _tokens.completeRequest(cancelToken);
     if (error.response?.statusCode != 401 ||
         request.extra[_retriedKey] == true ||
         _isPublicAuth(request.path)) {

@@ -9,6 +9,7 @@ class SessionTokens {
   final TokenStore _store;
   String? _accessToken;
   Future<bool>? _refreshing;
+  final Set<CancelToken> _pendingRequests = {};
 
   String? get accessToken => _accessToken;
   Future<String?> get refreshToken => _store.readRefreshToken();
@@ -24,6 +25,17 @@ class SessionTokens {
   Future<void> clear() async {
     _accessToken = null;
     await _store.clear();
+  }
+
+  void registerRequest(CancelToken token) => _pendingRequests.add(token);
+
+  void completeRequest(CancelToken token) => _pendingRequests.remove(token);
+
+  void cancelPendingRequests() {
+    for (final token in _pendingRequests.toList()) {
+      if (!token.isCancelled) token.cancel('Session terminée');
+    }
+    _pendingRequests.clear();
   }
 
   Future<bool> refresh(Dio bareDio) {

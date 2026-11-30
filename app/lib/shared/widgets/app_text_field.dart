@@ -1,7 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_colors.dart';
-
 class AppTextField extends StatelessWidget {
   const AppTextField({
     required this.controller,
@@ -42,10 +40,10 @@ class AppTextField extends StatelessWidget {
     validator: validator,
     enabled: enabled,
     autovalidateMode: autovalidateMode,
-    style: Theme.of(
-      context,
-    ).textTheme.bodyLarge?.copyWith(color: AppColors.onSurface),
-    cursorColor: AppColors.primary,
+    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+      color: Theme.of(context).colorScheme.onSurface,
+    ),
+    cursorColor: Theme.of(context).colorScheme.primary,
     decoration: InputDecoration(
       labelText: label,
       errorText: errorText,

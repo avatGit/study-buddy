@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:studybuddy_app/core/theme/app_colors.dart';
 import 'package:studybuddy_app/core/theme/app_theme.dart';
 import 'package:studybuddy_app/features/auth/data/auth_repository_provider.dart';
 import 'package:studybuddy_app/features/auth/data/mock_auth_repository.dart';
@@ -26,34 +25,34 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             theme: AppTheme.light,
-            darkTheme: ThemeData.dark(),
-            themeMode: ThemeMode.light,
+            darkTheme: AppTheme.dark,
+            themeMode: ThemeMode.system,
             home: const Scaffold(body: SizedBox.expand()),
           ),
         );
         final theme = Theme.of(tester.element(find.byType(Scaffold)));
 
-        expect(theme.brightness, Brightness.light);
+        expect(theme.brightness, systemBrightness);
         _expectContrast(
           theme.textTheme.bodyLarge?.color,
-          theme.inputDecorationTheme.fillColor,
+          theme.inputDecorationTheme.fillColor ?? theme.colorScheme.surface,
           'field text',
         );
         _expectContrast(
           theme.inputDecorationTheme.labelStyle?.color,
-          theme.inputDecorationTheme.fillColor,
+          theme.inputDecorationTheme.fillColor ?? theme.colorScheme.surface,
           'field label',
         );
         _expectContrast(
           theme.inputDecorationTheme.hintStyle?.color,
-          theme.inputDecorationTheme.fillColor,
+          theme.inputDecorationTheme.fillColor ?? theme.colorScheme.surface,
           'field hint',
         );
         expect(
           theme.inputDecorationTheme.enabledBorder?.borderSide.color,
-          AppColors.outline,
+          theme.colorScheme.outline,
         );
-        expect(theme.textSelectionTheme.cursorColor, AppColors.primary);
+        expect(theme.textSelectionTheme.cursorColor, theme.colorScheme.primary);
         _expectContrast(
           theme.textTheme.bodyMedium?.color,
           theme.cardTheme.color,
@@ -125,16 +124,19 @@ void main() {
         await tester.pumpAndSettle();
 
         final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
-        expect(app.themeMode, ThemeMode.light);
+        expect(app.themeMode, ThemeMode.system);
         expect(
           Theme.of(tester.element(find.byType(AuthPage))).brightness,
-          Brightness.light,
+          systemBrightness,
         );
         final editable = tester.widget<EditableText>(
           find.byType(EditableText).first,
         );
         expect(
-          _contrast(editable.style.color!, AppColors.surfaceContainerLowest),
+          _contrast(
+            editable.style.color!,
+            Theme.of(tester.element(find.byType(AuthPage))).colorScheme.surface,
+          ),
           greaterThanOrEqualTo(4.5),
         );
       },
@@ -150,8 +152,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        darkTheme: ThemeData.dark(),
-        themeMode: ThemeMode.light,
+        darkTheme: AppTheme.dark,
+        themeMode: ThemeMode.system,
         home: Scaffold(
           body: BlocProvider(
             create: (_) => TutorSearchCubit(repository),
@@ -164,7 +166,7 @@ void main() {
     expect(find.text('Maya Lin'), findsOneWidget);
     expect(
       Theme.of(tester.element(find.byType(TutorSearchPage))).brightness,
-      Brightness.light,
+      Brightness.dark,
     );
     final theme = Theme.of(tester.element(find.byType(TutorSearchPage)));
     _expectContrast(
@@ -183,8 +185,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        darkTheme: ThemeData.dark(),
-        themeMode: ThemeMode.light,
+        darkTheme: AppTheme.dark,
+        themeMode: ThemeMode.system,
         home: Scaffold(
           body: BlocProvider(
             create: (_) => TutorProfileCubit(repository),
@@ -197,7 +199,7 @@ void main() {
     expect(find.text('Maya Lin'), findsOneWidget);
     expect(
       Theme.of(tester.element(find.byType(TutorProfilePage))).brightness,
-      Brightness.light,
+      Brightness.dark,
     );
     _expectContrast(
       Theme.of(
@@ -214,8 +216,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        darkTheme: ThemeData.dark(),
-        themeMode: ThemeMode.light,
+        darkTheme: AppTheme.dark,
+        themeMode: ThemeMode.system,
         home: Scaffold(
           appBar: AppBar(title: const Text('StudyBuddy')),
           bottomNavigationBar: NavigationBar(
@@ -236,7 +238,7 @@ void main() {
     expect(find.text('Rechercher'), findsOneWidget);
     expect(
       Theme.of(tester.element(find.byType(NavigationBar))).brightness,
-      Brightness.light,
+      Brightness.dark,
     );
   });
 }
