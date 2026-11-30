@@ -178,8 +178,9 @@ class _SessionAdapter implements HttpClientAdapter {
       final items = _requests
           .where((request) {
             if (role == 'learner') return request['learnerId'] == 'learner-1';
-            if (role == 'tutor')
+            if (role == 'tutor') {
               return request['tutorProfileId'] == 'tutor-profile-1';
+            }
             return true;
           })
           .toList(growable: false);
