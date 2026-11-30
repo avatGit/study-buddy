@@ -151,11 +151,20 @@ class _TutorSearchPageState extends State<TutorSearchPage> {
                     state.filters.copyWith(dayOfWeek: null),
                   ),
                 ),
+              if (state.filters.hasActiveFilters)
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      cubit.updateFilters(const TutorSearchFilters()),
+                  icon: const Icon(Icons.filter_alt_off_outlined),
+                  label: const Text('Réinitialiser les filtres'),
+                ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            '${state.total} ${state.total == 1 ? 'tuteur trouvé' : 'tuteurs trouvés'}',
+            queryIsActive
+                ? '${visibleTutors.length} ${visibleTutors.length == 1 ? 'tuteur trouvé' : 'tuteurs trouvés'} parmi les profils chargés'
+                : '${state.total} ${state.total == 1 ? 'tuteur trouvé' : 'tuteurs trouvés'}',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           if (queryIsActive) ...[
@@ -189,10 +198,12 @@ class _TutorSearchPageState extends State<TutorSearchPage> {
               ),
             )
           else if (visibleTutors.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: AppSpacing.section),
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.section),
               child: EmptyView(
-                message: 'Aucun tuteur ne correspond à ces critères.',
+                message: queryIsActive
+                    ? 'Aucun tuteur pour cette recherche parmi les profils chargés.'
+                    : 'Aucun tuteur ne correspond à ces critères.',
               ),
             )
           else
@@ -273,60 +284,71 @@ class _TutorSearchPageState extends State<TutorSearchPage> {
       isScrollControlled: true,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.pageMargin),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Filtres', style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: AppSpacing.lg),
-                DropdownButtonFormField<double?>(
-                  initialValue: rating,
-                  decoration: const InputDecoration(labelText: 'Note minimum'),
-                  items: const [
-                    DropdownMenuItem(
-                      value: null,
-                      child: Text('Toutes les notes'),
-                    ),
-                    DropdownMenuItem(value: 4.0, child: Text('4,0 et plus')),
-                    DropdownMenuItem(value: 4.5, child: Text('4,5 et plus')),
-                  ],
-                  onChanged: (value) => setSheetState(() => rating = value),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                DropdownButtonFormField<int?>(
-                  initialValue: day,
-                  decoration: const InputDecoration(
-                    labelText: 'Disponibilité hebdomadaire',
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.pageMargin),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Filtres',
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
-                  items: [
-                    const DropdownMenuItem(
-                      value: null,
-                      child: Text('Tous les jours'),
+                  const SizedBox(height: AppSpacing.lg),
+                  DropdownButtonFormField<double?>(
+                    initialValue: rating,
+                    decoration: const InputDecoration(
+                      labelText: 'Note minimale',
                     ),
-                    for (var weekday = 0; weekday < 7; weekday++)
-                      DropdownMenuItem(
-                        value: weekday,
-                        child: Text(_dayName(weekday)),
+                    items: const [
+                      DropdownMenuItem(value: null, child: Text('Aucune')),
+                      DropdownMenuItem(value: 4.0, child: Text('4,0 et plus')),
+                      DropdownMenuItem(value: 4.5, child: Text('4,5 et plus')),
+                    ],
+                    onChanged: (value) => setSheetState(() => rating = value),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  DropdownButtonFormField<int?>(
+                    initialValue: day,
+                    decoration: const InputDecoration(
+                      labelText: 'Disponibilité hebdomadaire',
+                    ),
+                    items: [
+                      const DropdownMenuItem(
+                        value: null,
+                        child: Text('Tous les jours'),
                       ),
-                  ],
-                  onChanged: (value) => setSheetState(() => day = value),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                AppButton(
-                  label: 'Appliquer les filtres',
-                  onPressed: () => Navigator.pop(
-                    sheetContext,
-                    state.filters.copyWith(minRating: rating, dayOfWeek: day),
+                      for (var weekday = 0; weekday < 7; weekday++)
+                        DropdownMenuItem(
+                          value: weekday,
+                          child: Text(_dayName(weekday)),
+                        ),
+                    ],
+                    selectedItemBuilder: (context) => [
+                      const Text('Tous'),
+                      for (var weekday = 0; weekday < 7; weekday++)
+                        Text(_dayName(weekday)),
+                    ],
+                    onChanged: (value) => setSheetState(() => day = value),
                   ),
-                ),
-                TextButton(
-                  onPressed: () =>
-                      Navigator.pop(sheetContext, const TutorSearchFilters()),
-                  child: const Center(child: Text('Effacer les filtres')),
-                ),
-              ],
+                  const SizedBox(height: AppSpacing.lg),
+                  AppButton(
+                    label: 'Appliquer les filtres',
+                    onPressed: () => Navigator.pop(
+                      sheetContext,
+                      state.filters.copyWith(minRating: rating, dayOfWeek: day),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () =>
+                        Navigator.pop(sheetContext, const TutorSearchFilters()),
+                    child: const Center(
+                      child: Text('Réinitialiser les filtres'),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
