@@ -213,7 +213,11 @@ class _TutorSearchPageState extends State<TutorSearchPage> {
                 child: TutorCardTile(
                   tutor: tutor,
                   universities: state.universities,
-                  onTap: () => context.push('/search/tutors/${tutor.id}'),
+                  onTap: () => context.push(
+                    tutor.isOwnProfile
+                        ? '/profile/tutor'
+                        : '/search/tutors/${tutor.id}',
+                  ),
                 ),
               ),
             ),

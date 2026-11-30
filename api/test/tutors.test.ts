@@ -942,16 +942,20 @@ describe('tutor profile API', () => {
       .get('/api/tutors')
       .set('Authorization', `Bearer ${viewer.token}`);
     expect(result.status).toBe(200);
-    expect(result.body).toMatchObject({ page: 1, limit: 20, total: 3 });
+    expect(result.body).toMatchObject({ page: 1, limit: 20, total: 4 });
     expect(result.body.items.map((item: { id: string }) => item.id)).toEqual([
       universityTutorId,
-      ...[tuesdayTutorId, globalTutorId].sort(),
+      ...[tuesdayTutorId, globalTutorId, ownTutorId].sort(),
     ]);
-    expect(result.body.items.map((item: { id: string }) => item.id)).not.toContain(ownTutorId);
+    expect(result.body.items.map((item: { id: string }) => item.id)).toContain(ownTutorId);
     const card = result.body.items[0];
     expect(Object.keys(card).sort()).toEqual(
-      ['id', 'displayName', 'bio', 'studyLevel', 'universityId', 'customSubjects', 'subjects', 'averageRating', 'reviewCount'].sort(),
+      ['id', 'isOwnProfile', 'displayName', 'bio', 'studyLevel', 'universityId', 'customSubjects', 'subjects', 'averageRating', 'reviewCount'].sort(),
     );
+    expect(card.isOwnProfile).toBe(false);
+    expect(
+      result.body.items.find((item: { id: string }) => item.id === ownTutorId),
+    ).toMatchObject({ isOwnProfile: true });
     expect(card.subjects).toEqual([
       expect.objectContaining({ id: globalSubject.toString(), name: 'Algebra', universityId: null }),
       expect.objectContaining({
@@ -984,7 +988,7 @@ describe('tutor profile API', () => {
     const noReviewsMinimumZero = await request(requestApp)
       .get('/api/tutors?minRating=0')
       .set('Authorization', `Bearer ${viewer.token}`);
-    expect(noReviewsMinimumZero.body.total).toBe(3);
+    expect(noReviewsMinimumZero.body.total).toBe(4);
     expect(
       noReviewsMinimumZero.body.items.find((item: { id: string }) => item.id === globalTutorId),
     ).toMatchObject({ averageRating: 0, reviewCount: 0 });
@@ -996,7 +1000,7 @@ describe('tutor profile API', () => {
     const subjectFilter = await request(requestApp)
       .get(`/api/tutors?subjectId=${subjectA.toString()}`)
       .set('Authorization', `Bearer ${viewer.token}`);
-    expect(subjectFilter.body.total).toBe(2);
+    expect(subjectFilter.body.total).toBe(3);
     const combinedFilter = await request(requestApp)
       .get(`/api/tutors?subjectId=${subjectA.toString()}&minRating=4&dayOfWeek=1`)
       .set('Authorization', `Bearer ${viewer.token}`);
@@ -1037,13 +1041,14 @@ describe('tutor profile API', () => {
     expect(nameSorted.body.items.map((item: { id: string }) => item.id)).toEqual([
       universityTutorId,
       globalTutorId,
+      ownTutorId,
       tuesdayTutorId,
     ]);
     const newestSorted = await request(requestApp)
       .get('/api/tutors?sort=newest')
       .set('Authorization', `Bearer ${viewer.token}`);
     const expectedNewest = await TutorProfile.find({
-      _id: { $in: [globalTutorId, universityTutorId, tuesdayTutorId] },
+      _id: { $in: [globalTutorId, universityTutorId, tuesdayTutorId, ownTutorId] },
     })
       .sort({ createdAt: -1, _id: -1 })
       .select('_id')
@@ -1058,9 +1063,9 @@ describe('tutor profile API', () => {
     const nextPage = await request(requestApp)
       .get('/api/tutors?page=2&limit=2')
       .set('Authorization', `Bearer ${viewer.token}`);
-    expect(firstPage.body).toMatchObject({ page: 1, limit: 2, total: 3 });
+    expect(firstPage.body).toMatchObject({ page: 1, limit: 2, total: 4 });
     expect(firstPage.body.items).toHaveLength(2);
-    expect(nextPage.body.items).toHaveLength(1);
+    expect(nextPage.body.items).toHaveLength(2);
     expect(
       (await TutorProfile.findById(ownTutorId))?.averageRating,
     ).toBe(0);

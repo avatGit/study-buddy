@@ -14,6 +14,7 @@ class TutorDto {
     customSubjects: (json['customSubjects'] as List? ?? const [])
         .whereType<String>()
         .toList(growable: false),
+    isOwnProfile: json['isOwnProfile'] == true,
     subjects: _subjects(json['subjects']),
     averageRating: _nullableNumber(json['averageRating']),
     reviewCount: _nullableInteger(json['reviewCount']),

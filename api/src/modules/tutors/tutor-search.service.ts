@@ -9,6 +9,7 @@ import { TutorProfile } from './models/tutor-profile.js';
 
 type TutorCardSource = {
   _id: Types.ObjectId;
+  isOwnProfile: boolean;
   displayName: string;
   bio: string;
   studyLevel?: 'LICENCE' | 'MASTER' | 'DOCTORAT';
@@ -52,7 +53,6 @@ export async function searchTutors(
 
   const match: mongoose.FilterQuery<InstanceType<typeof TutorProfile>> = {
     status: 'ACTIVE',
-    userId: { $ne: new Types.ObjectId(claims.sub) },
     ...(subjectId ? { subjectIds: subjectId } : {}),
     ...(query.minRating === undefined || query.minRating === 0
       ? {}
@@ -118,6 +118,9 @@ export async function searchTutors(
         {
           $project: {
             _id: 1,
+          isOwnProfile: {
+            $eq: ['$userId', new Types.ObjectId(claims.sub)],
+          },
             displayName: 1,
             bio: 1,
             studyLevel: 1,
@@ -151,6 +154,7 @@ export async function searchTutors(
   );
   const items = profiles.map((profile) => ({
     id: profile._id.toString(),
+    isOwnProfile: profile.isOwnProfile,
     displayName: profile.displayName,
     bio: profile.bio,
     studyLevel: profile.studyLevel ?? null,

@@ -78,7 +78,9 @@ class TutorCardTile extends StatelessWidget {
               child: TextButton.icon(
                 onPressed: onTap,
                 icon: const Icon(Icons.arrow_forward),
-                label: const Text('Voir le profil'),
+                label: Text(
+                  tutor.isOwnProfile ? 'Gérer mon profil' : 'Voir le profil',
+                ),
               ),
             ),
           ],
