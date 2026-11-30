@@ -139,8 +139,62 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Demande · En attente'), findsOneWidget);
+      expect(find.textContaining('UTC'), findsOneWidget);
+      expect(find.textContaining('27/01/01'), findsNothing);
+      await tester.tap(find.text('Reçues'));
+      await tester.pumpAndSettle();
+      expect(find.text('Demande · En attente'), findsOneWidget);
+      expect(find.textContaining('UTC'), findsOneWidget);
+      expect(find.textContaining('27/01/01'), findsNothing);
     },
   );
+
+  testWidgets('upcoming sessions use compact date and time formatting', (
+    tester,
+  ) async {
+    final adapter = _SessionAdapter()
+      ..sessions.add({
+        'id': 'session-1',
+        'requestId': 'request-1',
+        'learnerId': 'learner-1',
+        'tutorProfileId': 'tutor-profile-1',
+        'subjectId': 'subject-1',
+        'startAt': '2027-01-01T10:00:00.000Z',
+        'endAt': '2027-01-01T11:00:00.000Z',
+        'timeZone': 'UTC',
+        'status': 'UPCOMING',
+        'tutorFullName': 'Aminata Traoré',
+        'learnerFullName': 'Nikie Diallo',
+        'subjectName': 'Algèbre linéaire',
+      });
+    final client = ApiClient(
+      tokens: SessionTokens(_MemoryTokenStore()),
+      adapter: adapter,
+    );
+    final repository = ApiInteractionsRepository(client: client);
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SessionsPage(
+            repository: repository,
+            upcomingOnly: true,
+            user: const StudyUser(
+              id: 'learner-1',
+              email: 'learner@example.test',
+              role: 'USER',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('27/01/01 · 10:00'), findsOneWidget);
+    expect(find.text('Tuteur · Aminata Traoré'), findsOneWidget);
+    expect(find.text('Matière · Algèbre linéaire'), findsOneWidget);
+  });
 }
 
 class _MemoryTokenStore implements TokenStore {
@@ -156,6 +210,7 @@ class _MemoryTokenStore implements TokenStore {
 
 class _SessionAdapter implements HttpClientAdapter {
   final List<Map<String, Object?>> _requests = [];
+  final List<Map<String, Object?>> sessions = [];
   int failedRequestLists = 0;
   int requestListCalls = 0;
 
@@ -209,7 +264,12 @@ class _SessionAdapter implements HttpClientAdapter {
       return _json(request, status: 201);
     }
     if (options.path == '/api/sessions') {
-      return _json({'items': <Object>[], 'page': 1, 'limit': 100, 'total': 0});
+      return _json({
+        'items': sessions,
+        'page': 1,
+        'limit': 100,
+        'total': sessions.length,
+      });
     }
     throw StateError('Unexpected ${options.method} ${options.path}');
   }
