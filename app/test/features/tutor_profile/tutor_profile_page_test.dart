@@ -46,6 +46,42 @@ void main() {
     await cubit.close();
   });
 
+  testWidgets('a failed custom subject save keeps the entry visible', (
+    tester,
+  ) async {
+    final cubit = TutorProfileCubit(_FailingSubjectRepository());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BlocProvider.value(
+            value: cubit,
+            child: const TutorProfileEditorPage(displayName: 'Nikie'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Autres'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Autres'));
+    await tester.pumpAndSettle();
+    final field = find.byWidgetPredicate(
+      (widget) => widget is TextField &&
+          widget.decoration?.labelText == 'Autre matière',
+    );
+    await tester.enterText(field, 'Algorithmique avancée');
+    await tester.tap(find.byTooltip('Ajouter la matière'));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(field).controller!.text,
+        'Algorithmique avancée');
+    expect(find.text('Échec réseau pendant l’enregistrement'), findsOneWidget);
+    await cubit.close();
+  });
+
   testWidgets(
     'draft shows missing publication requirements and saved study level',
     (tester) async {
@@ -220,4 +256,12 @@ void main() {
     expect(find.text('Masquer mon profil'), findsNothing);
     await cubit.close();
   });
+}
+
+class _FailingSubjectRepository extends MockTutorProfileRepository {
+  @override
+  Future<OwnedTutorProfile> saveSubjects(
+    List<String> subjectIds, {
+    List<String> customSubjects = const [],
+  }) async => throw StateError('Échec réseau pendant l’enregistrement');
 }

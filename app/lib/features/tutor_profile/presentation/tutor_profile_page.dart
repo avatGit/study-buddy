@@ -55,6 +55,9 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
   Widget build(
     BuildContext context,
   ) => BlocConsumer<TutorProfileCubit, TutorEditorState>(
+    listenWhen: (previous, current) =>
+        (current.success != null && current.success != previous.success) ||
+        (current.failure != null && current.failure != previous.failure),
     listener: (context, state) {
       final profile = state.profile;
       if (profile != null && !_initialized) {
@@ -68,6 +71,11 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(state.success!)));
+      }
+      if (state.failure != null && state.profile != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(state.failure!.message)),
+        );
       }
     },
     builder: (context, state) {
@@ -791,6 +799,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
       profile.subjectIds,
       customSubjects: [...profile.customSubjects, name],
     );
+    if (cubit.state.failure != null) return;
     if (mounted) {
       _customSubject.clear();
       setState(() => _showCustomSubject = false);
