@@ -87,6 +87,7 @@ void main() {
     });
     expect(adapter.calls[3].body, {
       'subjectIds': ['subject-1'],
+      'customSubjects': <String>[],
     });
     expect(adapter.calls[4].body, {
       'dayOfWeek': 1,
