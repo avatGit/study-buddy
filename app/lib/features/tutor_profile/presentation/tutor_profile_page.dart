@@ -73,9 +73,9 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
         ).showSnackBar(SnackBar(content: Text(state.success!)));
       }
       if (state.failure != null && state.profile != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(state.failure!.message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(state.failure!.message)));
       }
     },
     builder: (context, state) {
@@ -113,10 +113,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
       final content = ListView(
         padding: const EdgeInsets.all(AppSpacing.pageMargin),
         children: [
-          Text(
-            'Mon espace tuteur',
-            style: pageTheme.textTheme.titleLarge,
-          ),
+          Text('Mon espace tuteur', style: pageTheme.textTheme.titleLarge),
           const SizedBox(height: AppSpacing.xs),
           Text(
             'Tu restes aussi apprenant sur StudyBuddy.',
@@ -444,10 +441,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
               label: const Text('Ajouter un créneau'),
             ),
             const SizedBox(height: AppSpacing.lg),
-            Text(
-              'Exceptions de date',
-              style: pageTheme.textTheme.titleMedium,
-            ),
+            Text('Exceptions de date', style: pageTheme.textTheme.titleMedium),
             const Text(
               'Une exception bloque une partie de tes disponibilités. Elle ne crée jamais de créneau.',
             ),

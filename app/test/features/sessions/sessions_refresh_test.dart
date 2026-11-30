@@ -140,12 +140,18 @@ void main() {
 
       expect(find.text('Demande · En attente'), findsOneWidget);
       expect(find.textContaining('UTC'), findsOneWidget);
-      expect(find.textContaining('27/01/01 · 10:00 – 27/01/01 · 11:00'), findsOneWidget);
+      expect(
+        find.textContaining('27/01/01 · 10:00 – 27/01/01 · 11:00'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Reçues'));
       await tester.pumpAndSettle();
       expect(find.text('Demande · En attente'), findsOneWidget);
       expect(find.textContaining('UTC'), findsOneWidget);
-      expect(find.textContaining('27/01/01 · 10:00 – 27/01/01 · 11:00'), findsOneWidget);
+      expect(
+        find.textContaining('27/01/01 · 10:00 – 27/01/01 · 11:00'),
+        findsOneWidget,
+      );
     },
   );
 

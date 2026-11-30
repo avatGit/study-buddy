@@ -414,10 +414,12 @@ class _SessionsPageState extends State<SessionsPage> {
 
   String _requestDateTime(DateTime instant, String timeZone) {
     final local = dateTimeInZone(instant, timeZone);
-    final date = '${(local.year % 100).toString().padLeft(2, '0')}/'
+    final date =
+        '${(local.year % 100).toString().padLeft(2, '0')}/'
         '${local.month.toString().padLeft(2, '0')}/'
         '${local.day.toString().padLeft(2, '0')}';
-    final time = '${local.hour.toString().padLeft(2, '0')}:'
+    final time =
+        '${local.hour.toString().padLeft(2, '0')}:'
         '${local.minute.toString().padLeft(2, '0')}';
     return '$date · $time';
   }
