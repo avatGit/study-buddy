@@ -67,6 +67,9 @@ class TutorSearchFilters {
   final double? minRating;
   final int? dayOfWeek;
 
+  bool get hasActiveFilters =>
+      subjectId != null || minRating != null || dayOfWeek != null;
+
   TutorSearchFilters copyWith({
     Object? subjectId = _unset,
     Object? minRating = _unset,

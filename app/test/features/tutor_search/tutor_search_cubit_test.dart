@@ -68,6 +68,48 @@ void main() {
       await cubit.close();
     });
 
+    test(
+      'matches tutor names and subjects without case or accent sensitivity',
+      () async {
+        final repository = _FakeTutorRepository();
+        final cubit = TutorSearchCubit(repository);
+        await cubit.load();
+
+        await cubit.updateSearchQuery('ALGeBRE');
+
+        expect(cubit.state.visibleTutors.single.displayName, 'Maya Lin');
+        await cubit.close();
+      },
+    );
+
+    test(
+      'loads the next page when the local query has no current match',
+      () async {
+        final repository = _FakeTutorRepository(twoPages: true);
+        final cubit = TutorSearchCubit(repository);
+        await cubit.load();
+
+        await cubit.updateSearchQuery('marcus');
+
+        expect(repository.searchCalls.map((call) => call.page), [1, 2]);
+        expect(cubit.state.visibleTutors.single.displayName, 'Marcus Vance');
+        await cubit.close();
+      },
+    );
+
+    test('bounds local text search to five API pages', () async {
+      final repository = _FakeTutorRepository(manyPages: true);
+      final cubit = TutorSearchCubit(repository);
+      await cubit.load();
+
+      await cubit.updateSearchQuery('aucun résultat');
+
+      expect(repository.searchCalls.map((call) => call.page), [1, 2, 3, 4, 5]);
+      expect(cubit.state.visibleTutors, isEmpty);
+      expect(cubit.state.hasMore, isTrue);
+      await cubit.close();
+    });
+
     test('exposes repository failures for retry UI', () async {
       final repository = _FakeTutorRepository(failSearch: true);
       final cubit = TutorSearchCubit(repository);
@@ -97,9 +139,14 @@ class _SearchCall {
 }
 
 class _FakeTutorRepository implements TutorSearchRepository {
-  _FakeTutorRepository({this.twoPages = false, this.failSearch = false});
+  _FakeTutorRepository({
+    this.twoPages = false,
+    this.manyPages = false,
+    this.failSearch = false,
+  });
 
   final bool twoPages;
+  final bool manyPages;
   final bool failSearch;
   final searchCalls = <_SearchCall>[];
 
@@ -138,6 +185,14 @@ class _FakeTutorRepository implements TutorSearchRepository {
         page: page,
         limit: 1,
         total: 2,
+      );
+    }
+    if (manyPages) {
+      return TutorPage(
+        items: const [firstTutor],
+        page: page,
+        limit: 20,
+        total: 200,
       );
     }
     return TutorPage(

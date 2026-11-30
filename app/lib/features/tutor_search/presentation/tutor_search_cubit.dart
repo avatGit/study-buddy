@@ -14,6 +14,7 @@ class TutorSearchState {
     this.filters = const TutorSearchFilters(),
     this.page = 1,
     this.total = 0,
+    this.searchQuery = '',
     this.failure,
   });
 
@@ -25,9 +26,21 @@ class TutorSearchState {
   final TutorSearchFilters filters;
   final int page;
   final int total;
+  final String searchQuery;
   final AppFailure? failure;
 
   bool get hasMore => tutors.length < total;
+  List<TutorCard> get visibleTutors {
+    final query = _normalizeSearchText(searchQuery);
+    if (query.isEmpty) return tutors;
+    return tutors
+        .where(
+          (tutor) => _normalizeSearchText(
+            '${tutor.displayName} ${tutor.subjects.map((subject) => subject.name).join(' ')}',
+          ).contains(query),
+        )
+        .toList(growable: false);
+  }
 
   TutorSearchState copyWith({
     bool? loading,
@@ -38,6 +51,7 @@ class TutorSearchState {
     TutorSearchFilters? filters,
     int? page,
     int? total,
+    String? searchQuery,
     AppFailure? failure,
     bool clearFailure = false,
   }) => TutorSearchState(
@@ -49,11 +63,14 @@ class TutorSearchState {
     filters: filters ?? this.filters,
     page: page ?? this.page,
     total: total ?? this.total,
+    searchQuery: searchQuery ?? this.searchQuery,
     failure: clearFailure ? null : failure ?? this.failure,
   );
 }
 
 class TutorSearchCubit extends Cubit<TutorSearchState> {
+  static const maxSearchPages = 5;
+
   TutorSearchCubit(this._repository) : super(const TutorSearchState());
 
   final TutorSearchRepository _repository;
@@ -85,6 +102,7 @@ class TutorSearchCubit extends Cubit<TutorSearchState> {
           total: result.total,
         ),
       );
+      await _loadSearchPagesUntilMatch();
     } on AppFailure catch (failure) {
       emit(state.copyWith(loading: false, failure: failure));
     } catch (_) {
@@ -105,8 +123,18 @@ class TutorSearchCubit extends Cubit<TutorSearchState> {
     await load();
   }
 
+  Future<void> updateSearchQuery(String query) async {
+    emit(state.copyWith(searchQuery: query, clearFailure: true));
+    await _loadSearchPagesUntilMatch();
+  }
+
   Future<void> loadMore() async {
-    if (state.loading || state.loadingMore || !state.hasMore) return;
+    if (state.loading ||
+        state.loadingMore ||
+        !state.hasMore ||
+        (state.searchQuery.trim().isNotEmpty && state.page >= maxSearchPages)) {
+      return;
+    }
     emit(state.copyWith(loadingMore: true, clearFailure: true));
     try {
       final result = await _repository.searchTutors(
@@ -135,7 +163,32 @@ class TutorSearchCubit extends Cubit<TutorSearchState> {
       );
     }
   }
+
+  Future<void> _loadSearchPagesUntilMatch() async {
+    while (!isClosed &&
+        state.searchQuery.trim().isNotEmpty &&
+        state.visibleTutors.isEmpty &&
+        state.hasMore &&
+        state.page < maxSearchPages &&
+        !state.loadingMore &&
+        state.failure == null) {
+      await loadMore();
+    }
+  }
 }
+
+String _normalizeSearchText(String value) => value
+    .toLowerCase()
+    .replaceAll(RegExp('[àáâãäå]'), 'a')
+    .replaceAll(RegExp('[ç]'), 'c')
+    .replaceAll(RegExp('[èéêë]'), 'e')
+    .replaceAll(RegExp('[ìíîï]'), 'i')
+    .replaceAll(RegExp('[ñ]'), 'n')
+    .replaceAll(RegExp('[òóôõö]'), 'o')
+    .replaceAll(RegExp('[ùúûü]'), 'u')
+    .replaceAll(RegExp('[ýÿ]'), 'y')
+    .replaceAll('œ', 'oe')
+    .replaceAll('æ', 'ae');
 
 class TutorProfileState {
   const TutorProfileState({
