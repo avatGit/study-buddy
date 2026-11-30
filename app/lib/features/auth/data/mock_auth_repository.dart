@@ -42,6 +42,123 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<StudyUser> updateFullName({required String fullName}) async {
+    await Future<void>.delayed(delay);
+    final current = _current;
+    if (current == null) {
+      throw const AppFailure(
+        kind: FailureKind.unauthenticated,
+        message: 'Connecte-toi pour continuer.',
+      );
+    }
+    final errors = <String, String>{
+      'fullName': ?AuthInputValidator.fullName(fullName),
+    };
+    if (errors.isNotEmpty) throw validationFailure(errors);
+    final account = _accounts[current.email];
+    final updated = StudyUser(
+      id: current.id,
+      fullName: fullName.trim(),
+      email: current.email,
+      role: current.role,
+      universityId: current.universityId,
+      avatarUrl: current.avatarUrl,
+    );
+    if (account != null) {
+      _accounts[current.email] = _MockAccount(updated, account.password);
+    }
+    _current = updated;
+    return updated;
+  }
+
+  @override
+  Future<StudyUser> uploadAvatar({
+    required List<int> bytes,
+    required String filename,
+    required String mimeType,
+    void Function(int sent, int total)? onSendProgress,
+  }) async {
+    await Future<void>.delayed(delay);
+    final current = _current;
+    if (current == null) {
+      throw const AppFailure(
+        kind: FailureKind.unauthenticated,
+        message: 'Connecte-toi pour continuer.',
+      );
+    }
+    final updated = StudyUser(
+      id: current.id,
+      fullName: current.fullName,
+      email: current.email,
+      role: current.role,
+      universityId: current.universityId,
+      avatarUrl: 'https://example.test/mock-avatar.webp',
+    );
+    _current = updated;
+    final account = _accounts[current.email];
+    if (account != null) {
+      _accounts[current.email] = _MockAccount(updated, account.password);
+    }
+    return updated;
+  }
+
+  @override
+  Future<StudyUser> removeAvatar() async {
+    await Future<void>.delayed(delay);
+    final current = _current;
+    if (current == null) {
+      throw const AppFailure(
+        kind: FailureKind.unauthenticated,
+        message: 'Connecte-toi pour continuer.',
+      );
+    }
+    final updated = StudyUser(
+      id: current.id,
+      fullName: current.fullName,
+      email: current.email,
+      role: current.role,
+      universityId: current.universityId,
+    );
+    _current = updated;
+    final account = _accounts[current.email];
+    if (account != null) {
+      _accounts[current.email] = _MockAccount(updated, account.password);
+    }
+    return updated;
+  }
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await Future<void>.delayed(delay);
+    final current = _current;
+    if (current == null) {
+      throw const AppFailure(
+        kind: FailureKind.unauthenticated,
+        message: 'Connecte-toi pour continuer.',
+      );
+    }
+    final account = _accounts[current.email];
+    if (account == null || account.password != currentPassword) {
+      throw const AppFailure(
+        kind: FailureKind.validation,
+        message: 'Vérifie le mot de passe actuel.',
+        fieldErrors: {
+          'currentPassword': 'Le mot de passe actuel est incorrect.',
+        },
+        statusCode: 422,
+        code: 'VALIDATION_ERROR',
+      );
+    }
+    final error = AuthInputValidator.password(newPassword);
+    if (error != null) throw validationFailure({'newPassword': error});
+    _accounts[current.email] = _MockAccount(current, newPassword);
+    _current = null;
+  }
+
+  @override
   Future<StudyUser> login({
     required String email,
     required String password,

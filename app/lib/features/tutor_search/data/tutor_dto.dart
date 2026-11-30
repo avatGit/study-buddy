@@ -15,6 +15,7 @@ class TutorDto {
         .whereType<String>()
         .toList(growable: false),
     isOwnProfile: json['isOwnProfile'] == true,
+    avatarUrl: json['avatarUrl'] as String?,
     subjects: _subjects(json['subjects']),
     averageRating: _nullableNumber(json['averageRating']),
     reviewCount: _nullableInteger(json['reviewCount']),
@@ -32,6 +33,7 @@ class TutorDto {
       bio: card.bio,
       universityId: card.universityId,
       studyLevel: card.studyLevel,
+      avatarUrl: card.avatarUrl,
       subjects: card.subjects,
       averageRating: _nullableNumber(json['averageRating']),
       reviewCount: _nullableInteger(json['reviewCount']),

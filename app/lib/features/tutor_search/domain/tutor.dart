@@ -18,6 +18,7 @@ class TutorCard {
     this.studyLevel,
     this.customSubjects = const [],
     this.isOwnProfile = false,
+    this.avatarUrl,
   });
 
   final String id;
@@ -27,6 +28,7 @@ class TutorCard {
   final String? studyLevel;
   final List<String> customSubjects;
   final bool isOwnProfile;
+  final String? avatarUrl;
   final List<TutorSubject> subjects;
   final double? averageRating;
   final int? reviewCount;
@@ -61,6 +63,7 @@ class TutorProfile extends TutorCard {
     super.studyLevel,
     super.customSubjects,
     super.isOwnProfile,
+    super.avatarUrl,
   });
 
   final List<TutorAvailability> availabilities;

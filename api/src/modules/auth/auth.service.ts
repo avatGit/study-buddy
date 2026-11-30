@@ -1,16 +1,22 @@
-import argon2 from 'argon2';
-import { createHash, randomBytes } from 'node:crypto';
-import mongoose, { Types } from 'mongoose';
-import { SignJWT } from 'jose';
-import { ApiError } from '../../common/api-error.js';
-import type { AuthClaims, AuthConfig, AuthResponse, PublicUser } from './auth.types.js';
-import type { Credentials } from './auth.schemas.js';
-import { AuthSession } from './models/auth-session.js';
-import { User, type UserFields } from './models/user.js';
-import { University } from '../universities/models/university.js';
-import type { RegisterInput } from './auth.schemas.js';
+import argon2 from "argon2";
+import { createHash, randomBytes } from "node:crypto";
+import mongoose, { Types } from "mongoose";
+import { SignJWT } from "jose";
+import { ApiError } from "../../common/api-error.js";
+import type {
+  AuthClaims,
+  AuthConfig,
+  AuthResponse,
+  PublicUser,
+} from "./auth.types.js";
+import type { Credentials } from "./auth.schemas.js";
+import { AuthSession } from "./models/auth-session.js";
+import { User, type UserFields } from "./models/user.js";
+import { University } from "../universities/models/university.js";
+import { avatarUrl } from "../users/avatar-url.js";
+import type { RegisterInput } from "./auth.schemas.js";
 
-const dummyPasswordHash = argon2.hash(randomBytes(32).toString('base64url'), {
+const dummyPasswordHash = argon2.hash(randomBytes(32).toString("base64url"), {
   type: argon2.argon2id,
 });
 
@@ -23,16 +29,21 @@ export async function registerUser(
     input.universityId &&
     !(await University.exists({ _id: input.universityId, isActive: true }))
   ) {
-    throw new ApiError(422, 'VALIDATION_ERROR', 'Select an active university.', [
-      { path: 'universityId', message: 'Select an active university.' },
-    ]);
+    throw new ApiError(
+      422,
+      "VALIDATION_ERROR",
+      "Select an active university.",
+      [{ path: "universityId", message: "Select an active university." }],
+    );
   }
-  const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
+  const passwordHash = await argon2.hash(input.password, {
+    type: argon2.argon2id,
+  });
   const user = new User({
     fullName: input.fullName,
     email: input.email,
     passwordHash,
-    role: 'USER',
+    role: "USER",
     universityId: input.universityId ?? null,
   });
   const sessionId = new Types.ObjectId();
@@ -52,12 +63,16 @@ export async function registerUser(
     });
   } catch (error) {
     if (isDuplicateKeyError(error)) {
-      throw new ApiError(409, 'CONFLICT', 'An account with this email already exists.');
+      throw new ApiError(
+        409,
+        "CONFLICT",
+        "An account with this email already exists.",
+      );
     }
     throw error;
   }
 
-  return makeAuthResponse(user, accessToken, refreshToken);
+  return makeAuthResponse(user, accessToken, refreshToken, config);
 }
 
 export async function loginUser(
@@ -65,12 +80,14 @@ export async function loginUser(
   config: AuthConfig,
 ): Promise<AuthResponse> {
   await Promise.all([User.init(), AuthSession.init()]);
-  const user = await User.findOne({ email: credentials.email }).select('+passwordHash');
+  const user = await User.findOne({ email: credentials.email }).select(
+    "+passwordHash +avatarPublicId +avatarVersion",
+  );
   const hash = user?.passwordHash ?? (await dummyPasswordHash);
   const passwordMatches = await argon2.verify(hash, credentials.password);
 
   if (!user || !passwordMatches) {
-    throw new ApiError(401, 'UNAUTHENTICATED', 'Invalid email or password.');
+    throw new ApiError(401, "UNAUTHENTICATED", "Invalid email or password.");
   }
 
   const sessionId = new Types.ObjectId();
@@ -84,7 +101,7 @@ export async function loginUser(
   });
 
   await session.save();
-  return makeAuthResponse(user, accessToken, refreshToken);
+  return makeAuthResponse(user, accessToken, refreshToken, config);
 }
 
 export async function refreshTokens(
@@ -103,7 +120,9 @@ export async function refreshTokens(
     throw invalidRefreshToken();
   }
 
-  const user = await User.findById(currentSession.userId);
+  const user = await User.findById(currentSession.userId).select(
+    "+avatarPublicId +avatarVersion",
+  );
   if (!user) {
     throw invalidRefreshToken();
   }
@@ -132,7 +151,7 @@ export async function refreshTokens(
     throw invalidRefreshToken();
   }
 
-  return makeAuthResponse(user, accessToken, nextToken);
+  return makeAuthResponse(user, accessToken, nextToken, config);
 }
 
 export async function revokeSession(claims: AuthClaims): Promise<void> {
@@ -147,12 +166,12 @@ export async function revokeSession(claims: AuthClaims): Promise<void> {
 }
 
 async function createAccessToken(
-  user: Pick<UserFields, 'role'> & { _id: Types.ObjectId },
+  user: Pick<UserFields, "role"> & { _id: Types.ObjectId },
   sessionId: Types.ObjectId,
   config: AuthConfig,
 ): Promise<string> {
   return new SignJWT({ sid: sessionId.toString(), role: user.role })
-    .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setSubject(user._id.toString())
     .setIssuedAt()
     .setExpirationTime(config.ACCESS_TOKEN_TTL)
@@ -160,35 +179,55 @@ async function createAccessToken(
 }
 
 function createRefreshToken(): string {
-  return randomBytes(32).toString('base64url');
+  return randomBytes(32).toString("base64url");
 }
 
 function hashRefreshToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
+  return createHash("sha256").update(token).digest("hex");
 }
 
 function refreshTokenExpiry(config: AuthConfig, from = new Date()): Date {
-  return new Date(from.getTime() + config.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
+  return new Date(
+    from.getTime() + config.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000,
+  );
 }
 
 function makeAuthResponse(
-  user: Pick<UserFields, 'fullName' | 'email' | 'role' | 'universityId'> & {
+  user: Pick<
+    UserFields,
+    | "fullName"
+    | "email"
+    | "role"
+    | "universityId"
+    | "avatarPublicId"
+    | "avatarVersion"
+  > & {
     _id: Types.ObjectId;
   },
   accessToken: string,
   refreshToken: string,
+  config: AuthConfig,
 ): AuthResponse {
   return {
-    user: serializeUser(user),
+    user: serializeUser(user, config.CLOUDINARY_CLOUD_NAME),
     accessToken,
     refreshToken,
   };
 }
 
 export function serializeUser(
-  user: Pick<UserFields, 'fullName' | 'email' | 'role' | 'universityId'> & {
+  user: Pick<
+    UserFields,
+    | "fullName"
+    | "email"
+    | "role"
+    | "universityId"
+    | "avatarPublicId"
+    | "avatarVersion"
+  > & {
     _id: Types.ObjectId;
   },
+  cloudName?: string,
 ): PublicUser {
   return {
     id: user._id.toString(),
@@ -196,22 +235,27 @@ export function serializeUser(
     email: user.email,
     role: user.role,
     universityId: user.universityId?.toString() ?? null,
+    avatarUrl: avatarUrl(cloudName, user.avatarPublicId, user.avatarVersion),
   };
 }
 
 function invalidRefreshToken(): ApiError {
-  return new ApiError(401, 'UNAUTHENTICATED', 'Invalid or expired refresh token.');
+  return new ApiError(
+    401,
+    "UNAUTHENTICATED",
+    "Invalid or expired refresh token.",
+  );
 }
 
 function isDuplicateKeyError(error: unknown): boolean {
   return (
-    typeof error === 'object' &&
+    typeof error === "object" &&
     error !== null &&
-    'code' in error &&
+    "code" in error &&
     error.code === 11000 &&
-    'keyPattern' in error &&
-    typeof error.keyPattern === 'object' &&
+    "keyPattern" in error &&
+    typeof error.keyPattern === "object" &&
     error.keyPattern !== null &&
-    'email' in error.keyPattern
+    "email" in error.keyPattern
   );
 }

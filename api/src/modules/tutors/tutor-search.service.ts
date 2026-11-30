@@ -1,23 +1,29 @@
-import mongoose, { Types, type PipelineStage } from 'mongoose';
-import { ApiError } from '../../common/api-error.js';
-import { paginatedList, paginationOffset } from '../../common/pagination.js';
-import type { AuthClaims } from '../auth/auth.types.js';
-import { User } from '../auth/models/user.js';
-import { Subject } from '../subjects/models/subject.js';
-import type { TutorSearchQuery, TutorSearchSort } from './tutor-search.schemas.js';
-import { TutorProfile } from './models/tutor-profile.js';
+import mongoose, { Types, type PipelineStage } from "mongoose";
+import { ApiError } from "../../common/api-error.js";
+import { paginatedList, paginationOffset } from "../../common/pagination.js";
+import type { AuthClaims } from "../auth/auth.types.js";
+import { User } from "../auth/models/user.js";
+import { Subject } from "../subjects/models/subject.js";
+import type {
+  TutorSearchQuery,
+  TutorSearchSort,
+} from "./tutor-search.schemas.js";
+import { TutorProfile } from "./models/tutor-profile.js";
+import { avatarUrl } from "../users/avatar-url.js";
 
 type TutorCardSource = {
   _id: Types.ObjectId;
   isOwnProfile: boolean;
   displayName: string;
   bio: string;
-  studyLevel?: 'LICENCE' | 'MASTER' | 'DOCTORAT';
+  studyLevel?: "LICENCE" | "MASTER" | "DOCTORAT";
   subjectIds: Types.ObjectId[];
   customSubjects: string[];
   averageRating: number;
   reviewCount: number;
   universityId: Types.ObjectId | null;
+  avatarPublicId?: string | null;
+  avatarVersion?: number | null;
 };
 
 type TutorSearchAggregation = {
@@ -34,11 +40,15 @@ const tutorSorts = {
 export async function searchTutors(
   claims: AuthClaims,
   query: TutorSearchQuery,
+  cloudName?: string,
 ): Promise<Record<string, unknown>> {
-  const viewer = await User.findById(claims.sub).select('_id').lean();
-  if (!viewer) throw new ApiError(401, 'UNAUTHENTICATED', 'Authentication is required.');
+  const viewer = await User.findById(claims.sub).select("_id").lean();
+  if (!viewer)
+    throw new ApiError(401, "UNAUTHENTICATED", "Authentication is required.");
 
-  const subjectId = query.subjectId ? new Types.ObjectId(query.subjectId) : undefined;
+  const subjectId = query.subjectId
+    ? new Types.ObjectId(query.subjectId)
+    : undefined;
   if (
     subjectId &&
     !(await Subject.exists({
@@ -50,7 +60,7 @@ export async function searchTutors(
   }
 
   const match: mongoose.FilterQuery<InstanceType<typeof TutorProfile>> = {
-    status: 'ACTIVE',
+    status: "ACTIVE",
     ...(subjectId ? { subjectIds: subjectId } : {}),
     ...(query.minRating === undefined || query.minRating === 0
       ? {}
@@ -60,31 +70,33 @@ export async function searchTutors(
     { $match: match },
     {
       $lookup: {
-        from: 'users',
-        let: { ownerId: '$userId' },
+        from: "users",
+        let: { ownerId: "$userId" },
         pipeline: [
-          { $match: { $expr: { $eq: ['$_id', '$$ownerId'] } } },
-          { $project: { universityId: 1 } },
+          { $match: { $expr: { $eq: ["$_id", "$$ownerId"] } } },
+          {
+            $project: { universityId: 1, avatarPublicId: 1, avatarVersion: 1 },
+          },
         ],
-        as: 'owner',
+        as: "owner",
       },
     },
-    { $unwind: '$owner' },
+    { $unwind: "$owner" },
   ];
 
   if (query.dayOfWeek !== undefined) {
     pipeline.push(
       {
         $lookup: {
-          from: 'recurringAvailabilities',
-          let: { profileId: '$_id' },
+          from: "recurringAvailabilities",
+          let: { profileId: "$_id" },
           pipeline: [
             {
               $match: {
                 $expr: {
                   $and: [
-                    { $eq: ['$tutorProfileId', '$$profileId'] },
-                    { $eq: ['$dayOfWeek', query.dayOfWeek] },
+                    { $eq: ["$tutorProfileId", "$$profileId"] },
+                    { $eq: ["$dayOfWeek", query.dayOfWeek] },
                   ],
                 },
               },
@@ -92,22 +104,22 @@ export async function searchTutors(
             { $limit: 1 },
             { $project: { _id: 1 } },
           ],
-          as: 'matchingAvailability',
+          as: "matchingAvailability",
         },
       },
-      { $match: { 'matchingAvailability.0': { $exists: true } } },
+      { $match: { "matchingAvailability.0": { $exists: true } } },
     );
   }
 
   pipeline.push({
     $addFields: {
-      averageRating: { $ifNull: ['$averageRating', 0] },
-      reviewCount: { $ifNull: ['$reviewCount', 0] },
+      averageRating: { $ifNull: ["$averageRating", 0] },
+      reviewCount: { $ifNull: ["$reviewCount", 0] },
     },
   });
   pipeline.push({
     $facet: {
-      metadata: [{ $count: 'total' }],
+      metadata: [{ $count: "total" }],
       items: [
         { $sort: tutorSorts[query.sort] },
         { $skip: paginationOffset(query) },
@@ -123,26 +135,33 @@ export async function searchTutors(
             customSubjects: { $ifNull: ['$customSubjects', []] },
             averageRating: 1,
             reviewCount: 1,
-            universityId: { $ifNull: ['$owner.universityId', null] },
+            universityId: { $ifNull: ["$owner.universityId", null] },
+            avatarPublicId: "$owner.avatarPublicId",
+            avatarVersion: "$owner.avatarVersion",
           },
         },
       ],
     },
   });
 
-  const [result] = await TutorProfile.aggregate<TutorSearchAggregation>(pipeline);
+  const [result] =
+    await TutorProfile.aggregate<TutorSearchAggregation>(pipeline);
   const profiles = result?.items ?? [];
-  const subjectIds = [...new Set(profiles.flatMap(({ subjectIds }) => subjectIds))];
+  const subjectIds = [
+    ...new Set(profiles.flatMap(({ subjectIds }) => subjectIds)),
+  ];
   const subjects = subjectIds.length
     ? await Subject.find({
         _id: { $in: subjectIds },
         isActive: true,
       })
-        .select('name normalizedName code universityId')
+        .select("name normalizedName code universityId")
         .sort({ normalizedName: 1, _id: 1 })
         .lean()
     : [];
-  const subjectsById = new Map(subjects.map((subject) => [subject._id.toString(), subject]));
+  const subjectsById = new Map(
+    subjects.map((subject) => [subject._id.toString(), subject]),
+  );
   const subjectOrder = new Map(
     subjects.map((subject, index) => [subject._id.toString(), index]),
   );
@@ -170,6 +189,11 @@ export async function searchTutors(
       })),
     averageRating: profile.averageRating,
     reviewCount: profile.reviewCount,
+    avatarUrl: avatarUrl(
+      cloudName,
+      profile.avatarPublicId,
+      profile.avatarVersion,
+    ),
   }));
 
   return paginatedList(items, query, result?.metadata[0]?.total ?? 0);

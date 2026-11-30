@@ -16,6 +16,7 @@ dependencies:
   bloc_concurrency: ^0.3.0
   material_ui: ^1.11.1
   timezone: ^0.10.1
+  image_picker: ^1.2.4
 
 dev_dependencies:
   bloc_test: ^10.0.0

@@ -47,6 +47,80 @@ class ApiAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<StudyUser> updateFullName({required String fullName}) async {
+    try {
+      final response = await _client.dio.patch<Object?>(
+        ApiPaths.updateCurrentUser,
+        data: {'fullName': fullName.trim()},
+      );
+      final body = response.data;
+      if (body is! Map || body['user'] is! Map) {
+        throw const FormatException('Invalid current user response');
+      }
+      return StudyUserDto.fromJson(body['user'] as Map).toEntity();
+    } on DioException catch (error) {
+      throw mapDioFailure(error);
+    }
+  }
+
+  @override
+  Future<StudyUser> uploadAvatar({
+    required List<int> bytes,
+    required String filename,
+    required String mimeType,
+    void Function(int sent, int total)? onSendProgress,
+  }) async {
+    try {
+      final response = await _client.dio.put<Object?>(
+        ApiPaths.currentUserAvatar,
+        data: FormData.fromMap({
+          'avatar': MultipartFile.fromBytes(
+            bytes,
+            filename: filename,
+            contentType: DioMediaType.parse(mimeType),
+          ),
+        }),
+        options: Options(contentType: Headers.multipartFormDataContentType),
+        onSendProgress: onSendProgress,
+      );
+      final body = response.data;
+      if (body is! Map || body['user'] is! Map) {
+        throw const FormatException('Invalid current user response');
+      }
+      return StudyUserDto.fromJson(body['user'] as Map).toEntity();
+    } on DioException catch (error) {
+      throw mapDioFailure(error);
+    }
+  }
+
+  @override
+  Future<StudyUser> removeAvatar() async {
+    try {
+      await _client.dio.delete<void>(ApiPaths.currentUserAvatar);
+      return await currentUser();
+    } on DioException catch (error) {
+      throw mapDioFailure(error);
+    }
+  }
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    try {
+      await _client.dio.post<void>(
+        ApiPaths.changeCurrentPassword,
+        data: {'currentPassword': currentPassword, 'newPassword': newPassword},
+      );
+      _client.cancelPendingRequests();
+      await _tokens.clear();
+    } on DioException catch (error) {
+      throw mapDioFailure(error);
+    }
+  }
+
+  @override
   Future<StudyUser> login({
     required String email,
     required String password,

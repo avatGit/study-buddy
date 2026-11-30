@@ -23,6 +23,8 @@ import '../../../features/sessions/data/api_interactions_repository.dart';
 import '../../../features/sessions/presentation/interactions_pages.dart';
 import '../../../features/notifications/presentation/notifications_page.dart';
 import '../../../features/auth/presentation/account_page.dart';
+import '../../../features/auth/presentation/manage_account_page.dart';
+import '../../../features/auth/presentation/password_security_page.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/session_tokens.dart';
 import '../../../shared/widgets/brand_splash.dart';
@@ -210,6 +212,14 @@ GoRouter createAppRouter(
               GoRoute(
                 path: '/profile',
                 builder: (context, state) => const AccountPage(),
+              ),
+              GoRoute(
+                path: '/profile/account',
+                builder: (context, state) => const ManageAccountPage(),
+              ),
+              GoRoute(
+                path: '/profile/security',
+                builder: (context, state) => const PasswordSecurityPage(),
               ),
               GoRoute(
                 path: '/profile/tutor',

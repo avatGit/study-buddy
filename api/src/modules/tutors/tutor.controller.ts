@@ -1,5 +1,5 @@
-import type { RequestHandler } from 'express';
-import { ApiError } from '../../common/api-error.js';
+import type { RequestHandler } from "express";
+import { ApiError } from "../../common/api-error.js";
 import {
   availabilityIdSchema,
   availabilityInputSchema,
@@ -7,7 +7,7 @@ import {
   profileInputSchema,
   subjectIdsInputSchema,
   tutorProfileIdSchema,
-} from './tutor.schemas.js';
+} from "./tutor.schemas.js";
 import {
   addOwnAvailability,
   deleteOwnAvailability,
@@ -19,10 +19,11 @@ import {
   saveOwnProfile,
   unpublishOwnProfile,
   updateOwnAvailability,
-} from './tutor.service.js';
+} from "./tutor.service.js";
 
 const claimsOf = (req: Parameters<RequestHandler>[0]) => {
-  if (!req.auth) throw new ApiError(401, 'UNAUTHENTICATED', 'Authentication is required.');
+  if (!req.auth)
+    throw new ApiError(401, "UNAUTHENTICATED", "Authentication is required.");
   return req.auth;
 };
 
@@ -72,20 +73,35 @@ export const unpublishOwnTutorProfile: RequestHandler = async (req, res) => {
   res.status(200).json(await unpublishOwnProfile(claimsOf(req)));
 };
 
-export const getPublicTutorProfileHandler: RequestHandler = async (req, res) => {
-  const id = parseId(tutorProfileIdSchema, req.params.id);
-  res.status(200).json(await getPublicTutorProfile(claimsOf(req), id));
-};
+export function createPublicTutorProfileHandler(
+  config: import("../../config/env.js").Environment,
+): RequestHandler {
+  return async (req, res) => {
+    const id = parseId(tutorProfileIdSchema, req.params.id);
+    res
+      .status(200)
+      .json(
+        await getPublicTutorProfile(
+          claimsOf(req),
+          id,
+          config.CLOUDINARY_CLOUD_NAME,
+        ),
+      );
+  };
+}
 
 function parseId(schema: typeof tutorProfileIdSchema, value: unknown): string {
   return schema.parse(value);
 }
 
 function rejectBody(req: Parameters<RequestHandler>[0]): void {
-  const contentLength = Number(req.get('content-length') ?? 0);
-  if (contentLength > 0 || req.get('transfer-encoding') !== undefined) {
-    throw new ApiError(422, 'VALIDATION_ERROR', 'This route does not accept a request body.', [
-      { path: 'body', message: 'A request body is not allowed.' },
-    ]);
+  const contentLength = Number(req.get("content-length") ?? 0);
+  if (contentLength > 0 || req.get("transfer-encoding") !== undefined) {
+    throw new ApiError(
+      422,
+      "VALIDATION_ERROR",
+      "This route does not accept a request body.",
+      [{ path: "body", message: "A request body is not allowed." }],
+    );
   }
 }

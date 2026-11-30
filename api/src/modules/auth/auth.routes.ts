@@ -21,7 +21,8 @@ export function createAuthRouter(config: Environment): Router {
   router.post('/register', credentialsRateLimit, controller.register);
   router.post('/login', credentialsRateLimit, controller.login);
   router.post('/refresh', controller.refresh);
-  router.post('/logout', authenticate(config), controller.logout);
+  // Keep logout idempotent even after its auth session was revoked.
+  router.post('/logout', authenticate(config, { allowInactiveSession: true }), controller.logout);
 
   return router;
 }

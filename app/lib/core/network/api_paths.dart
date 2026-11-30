@@ -4,6 +4,9 @@ abstract final class ApiPaths {
   static const refresh = '/api/auth/refresh';
   static const logout = '/api/auth/logout';
   static const currentUser = '/api/users/me';
+  static const updateCurrentUser = '/api/users/me';
+  static const changeCurrentPassword = '/api/users/me/password';
+  static const currentUserAvatar = '/api/users/me/avatar';
   static const universities = '/api/universities';
   static const subjects = '/api/subjects';
   static const tutors = '/api/tutors';

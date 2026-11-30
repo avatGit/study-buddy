@@ -33,6 +33,7 @@ class StudyUserDto {
     required this.role,
     this.fullName,
     this.universityId,
+    this.avatarUrl,
   });
 
   final String id;
@@ -40,6 +41,7 @@ class StudyUserDto {
   final String email;
   final String role;
   final String? universityId;
+  final String? avatarUrl;
 
   factory StudyUserDto.fromJson(Map<dynamic, dynamic> json) {
     if (json['id'] is! String ||
@@ -53,6 +55,7 @@ class StudyUserDto {
       email: json['email'] as String,
       role: json['role'] as String,
       universityId: json['universityId'] as String?,
+      avatarUrl: json['avatarUrl'] as String?,
     );
   }
 
@@ -62,6 +65,7 @@ class StudyUserDto {
     email: email,
     role: role,
     universityId: universityId,
+    avatarUrl: avatarUrl,
   );
 }
 
