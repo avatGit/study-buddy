@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../shared/widgets/profile_avatar.dart';
 import '../domain/tutor.dart';
 
 class TutorCardTile extends StatelessWidget {
@@ -27,6 +28,12 @@ class TutorCardTile extends StatelessWidget {
           children: [
             Row(
               children: [
+                ProfileAvatar(
+                  name: tutor.displayName,
+                  imageUrl: tutor.avatarUrl,
+                  radius: 24,
+                ),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Text(
                     tutor.displayName,

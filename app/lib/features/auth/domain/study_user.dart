@@ -5,6 +5,7 @@ class StudyUser {
     required this.role,
     this.fullName,
     this.universityId,
+    this.avatarUrl,
   });
 
   final String id;
@@ -12,6 +13,7 @@ class StudyUser {
   final String email;
   final String role;
   final String? universityId;
+  final String? avatarUrl;
 }
 
 class UniversityOption {

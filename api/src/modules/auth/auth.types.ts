@@ -1,9 +1,12 @@
-import type { Environment } from '../../config/env.js';
-import type { UserRole } from './models/user.js';
+import type { Environment } from "../../config/env.js";
+import type { UserRole } from "./models/user.js";
 
 export type AuthConfig = Pick<
   Environment,
-  'ACCESS_TOKEN_SECRET' | 'ACCESS_TOKEN_TTL' | 'REFRESH_TOKEN_TTL_DAYS'
+  | "ACCESS_TOKEN_SECRET"
+  | "ACCESS_TOKEN_TTL"
+  | "REFRESH_TOKEN_TTL_DAYS"
+  | "CLOUDINARY_CLOUD_NAME"
 >;
 
 export interface AuthClaims {
@@ -24,4 +27,5 @@ export interface PublicUser {
   email: string;
   role: UserRole;
   universityId: string | null;
+  avatarUrl: string | null;
 }

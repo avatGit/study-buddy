@@ -1,20 +1,26 @@
-import mongoose, { Types } from 'mongoose';
-import { ApiError } from '../../common/api-error.js';
-import type { AuthClaims } from '../auth/auth.types.js';
-import { User } from '../auth/models/user.js';
-import { RecurringAvailability } from '../availability/models/recurring-availability.js';
-import { Subject } from '../subjects/models/subject.js';
-import { University } from '../universities/models/university.js';
+import mongoose, { Types } from "mongoose";
+import { ApiError } from "../../common/api-error.js";
+import type { AuthClaims } from "../auth/auth.types.js";
+import { User } from "../auth/models/user.js";
+import { RecurringAvailability } from "../availability/models/recurring-availability.js";
+import { Subject } from "../subjects/models/subject.js";
+import { University } from "../universities/models/university.js";
 import type {
   AvailabilityInput,
   AvailabilityPatch,
   ProfileInput,
   SubjectIdsInput,
-} from './tutor.schemas.js';
-import { availabilityInputSchema } from './tutor.schemas.js';
-import { TutorProfile, type TutorProfileFields } from './models/tutor-profile.js';
+} from "./tutor.schemas.js";
+import { availabilityInputSchema } from "./tutor.schemas.js";
+import {
+  TutorProfile,
+  type TutorProfileFields,
+} from "./models/tutor-profile.js";
+import { avatarUrl } from "../users/avatar-url.js";
 
-export async function getOwnProfile(claims: AuthClaims): Promise<Record<string, unknown>> {
+export async function getOwnProfile(
+  claims: AuthClaims,
+): Promise<Record<string, unknown>> {
   assertUserRole(claims);
   const [user, profile] = await Promise.all([
     findUser(claims.sub),
@@ -33,7 +39,7 @@ export async function saveOwnProfile(
   await Promise.all([User.init(), TutorProfile.init()]);
   const userId = new Types.ObjectId(claims.sub);
   let created = false;
-  let profile: (typeof TutorProfile.prototype) | null = null;
+  let profile: typeof TutorProfile.prototype | null = null;
   let universityId: Types.ObjectId | null | undefined;
 
   try {
@@ -42,22 +48,37 @@ export async function saveOwnProfile(
       if (!user) throw unauthorized();
 
       if (input.universityId !== undefined) {
-        universityId = input.universityId === null ? null : new Types.ObjectId(input.universityId);
+        universityId =
+          input.universityId === null
+            ? null
+            : new Types.ObjectId(input.universityId);
         if (
           universityId &&
-          !(await University.exists({ _id: universityId, isActive: true }).session(session))
-        ) {
-          throw validationError('universityId', 'University must exist and be active.');
-        }
-
-        const currentProfile = await TutorProfile.findOne({ userId }).session(session);
-        if (
-          currentProfile &&
-          !(await areSubjectsInScope(currentProfile.subjectIds, universityId, session))
+          !(await University.exists({
+            _id: universityId,
+            isActive: true,
+          }).session(session))
         ) {
           throw validationError(
-            'universityId',
-            'Update or remove subjects that are outside the selected university scope first.',
+            "universityId",
+            "University must exist and be active.",
+          );
+        }
+
+        const currentProfile = await TutorProfile.findOne({ userId }).session(
+          session,
+        );
+        if (
+          currentProfile &&
+          !(await areSubjectsInScope(
+            currentProfile.subjectIds,
+            universityId,
+            session,
+          ))
+        ) {
+          throw validationError(
+            "universityId",
+            "Update or remove subjects that are outside the selected university scope first.",
           );
         }
 
@@ -71,7 +92,8 @@ export async function saveOwnProfile(
       if (profile) {
         profile.displayName = input.displayName;
         profile.bio = input.bio;
-        if (input.studyLevel !== undefined) profile.studyLevel = input.studyLevel ?? undefined;
+        if (input.studyLevel !== undefined)
+          profile.studyLevel = input.studyLevel ?? undefined;
         await profile.save({ session });
       } else {
         created = true;
@@ -83,7 +105,7 @@ export async function saveOwnProfile(
               bio: input.bio,
               ...(input.studyLevel ? { studyLevel: input.studyLevel } : {}),
               subjectIds: [],
-              status: 'DRAFT',
+              status: "DRAFT",
             },
           ],
           { session },
@@ -92,12 +114,17 @@ export async function saveOwnProfile(
     });
   } catch (error) {
     if (isTutorProfileDuplicate(error)) {
-      throw new ApiError(409, 'CONFLICT', 'A tutor profile already exists for this account.');
+      throw new ApiError(
+        409,
+        "CONFLICT",
+        "A tutor profile already exists for this account.",
+      );
     }
     throw error;
   }
 
-  if (!profile) throw new Error('Tutor profile transaction completed without a profile.');
+  if (!profile)
+    throw new Error("Tutor profile transaction completed without a profile.");
   return {
     status: created ? 201 : 200,
     body: ownProfileResponse(profile, universityId ?? null),
@@ -117,7 +144,10 @@ export async function replaceOwnSubjects(
       const profile = await findOwnTutorProfile(claims.sub, session);
       const subjectIds = input.subjectIds.map((id) => new Types.ObjectId(id));
       if (!(await areSubjectsInScope(subjectIds, user.universityId, session))) {
-        throw validationError('subjectIds', 'Each subject must be active and within your university scope.');
+        throw validationError(
+          "subjectIds",
+          "Each subject must be active and within your university scope.",
+        );
       }
 
       profile.subjectIds = subjectIds;
@@ -128,14 +158,19 @@ export async function replaceOwnSubjects(
     await session.endSession();
   }
 
-  if (!response) throw new Error('Subject update completed without a profile response.');
+  if (!response)
+    throw new Error("Subject update completed without a profile response.");
   return response;
 }
 
-export async function getOwnAvailabilities(claims: AuthClaims): Promise<Record<string, unknown>> {
+export async function getOwnAvailabilities(
+  claims: AuthClaims,
+): Promise<Record<string, unknown>> {
   assertUserRole(claims);
   const profile = await findOwnTutorProfile(claims.sub);
-  const items = await RecurringAvailability.find({ tutorProfileId: profile._id })
+  const items = await RecurringAvailability.find({
+    tutorProfileId: profile._id,
+  })
     .sort({ dayOfWeek: 1, startTime: 1 })
     .lean();
   return { items: items.map(availabilityResponse) };
@@ -152,7 +187,8 @@ export async function addOwnAvailability(
       [{ ...input, tutorProfileId: profile._id }],
       { session },
     );
-    if (!availability) throw new Error('Availability creation completed without a document.');
+    if (!availability)
+      throw new Error("Availability creation completed without a document.");
     return availabilityResponse(availability);
   });
 }
@@ -199,7 +235,9 @@ export async function deleteOwnAvailability(
   });
 }
 
-export async function publishOwnProfile(claims: AuthClaims): Promise<Record<string, unknown>> {
+export async function publishOwnProfile(
+  claims: AuthClaims,
+): Promise<Record<string, unknown>> {
   assertUserRole(claims);
   const session = await mongoose.startSession();
   let response: Record<string, unknown> | undefined;
@@ -207,23 +245,44 @@ export async function publishOwnProfile(claims: AuthClaims): Promise<Record<stri
     await session.withTransaction(async () => {
       const user = await findUser(claims.sub, session);
       const profile = await findOwnTutorProfile(claims.sub, session);
-      if (profile.status !== 'DRAFT') {
-        throw new ApiError(409, 'CONFLICT', 'Only a draft tutor profile can be published.');
+      if (profile.status !== "DRAFT") {
+        throw new ApiError(
+          409,
+          "CONFLICT",
+          "Only a draft tutor profile can be published.",
+        );
       }
       if (profile.bio.trim().length === 0) {
-        throw validationError('bio', 'A non-empty biography is required to publish.');
+        throw validationError(
+          "bio",
+          "A non-empty biography is required to publish.",
+        );
       }
       if (
         profile.subjectIds.length === 0 ||
-        !(await areSubjectsInScope(profile.subjectIds, user.universityId, session))
+        !(await areSubjectsInScope(
+          profile.subjectIds,
+          user.universityId,
+          session,
+        ))
       ) {
-        throw validationError('subjectIds', 'At least one active in-scope subject is required to publish.');
+        throw validationError(
+          "subjectIds",
+          "At least one active in-scope subject is required to publish.",
+        );
       }
-      if (!(await RecurringAvailability.exists({ tutorProfileId: profile._id }).session(session))) {
-        throw validationError('availabilities', 'At least one recurring availability is required to publish.');
+      if (
+        !(await RecurringAvailability.exists({
+          tutorProfileId: profile._id,
+        }).session(session))
+      ) {
+        throw validationError(
+          "availabilities",
+          "At least one recurring availability is required to publish.",
+        );
       }
 
-      profile.status = 'ACTIVE';
+      profile.status = "ACTIVE";
       await profile.save({ session });
       response = ownProfileResponse(profile, user.universityId);
     });
@@ -231,11 +290,14 @@ export async function publishOwnProfile(claims: AuthClaims): Promise<Record<stri
     await session.endSession();
   }
 
-  if (!response) throw new Error('Publication completed without a profile response.');
+  if (!response)
+    throw new Error("Publication completed without a profile response.");
   return response;
 }
 
-export async function unpublishOwnProfile(claims: AuthClaims): Promise<Record<string, unknown>> {
+export async function unpublishOwnProfile(
+  claims: AuthClaims,
+): Promise<Record<string, unknown>> {
   assertUserRole(claims);
   const session = await mongoose.startSession();
   let response: Record<string, unknown> | undefined;
@@ -243,10 +305,14 @@ export async function unpublishOwnProfile(claims: AuthClaims): Promise<Record<st
     await session.withTransaction(async () => {
       const user = await findUser(claims.sub, session);
       const profile = await findOwnTutorProfile(claims.sub, session);
-      if (profile.status !== 'ACTIVE') {
-        throw new ApiError(409, 'CONFLICT', 'Only an active tutor profile can be unpublished.');
+      if (profile.status !== "ACTIVE") {
+        throw new ApiError(
+          409,
+          "CONFLICT",
+          "Only an active tutor profile can be unpublished.",
+        );
       }
-      profile.status = 'DRAFT';
+      profile.status = "DRAFT";
       await profile.save({ session });
       response = ownProfileResponse(profile, user.universityId);
     });
@@ -254,18 +320,23 @@ export async function unpublishOwnProfile(claims: AuthClaims): Promise<Record<st
     await session.endSession();
   }
 
-  if (!response) throw new Error('Unpublish completed without a profile response.');
+  if (!response)
+    throw new Error("Unpublish completed without a profile response.");
   return response;
 }
 
 export async function getPublicTutorProfile(
   viewerClaims: AuthClaims,
   profileId: string,
+  cloudName?: string,
 ): Promise<Record<string, unknown>> {
-  const { profile, viewerUniversityId, ownerUniversityId } = await findPublicTutorProfileInScope(
-    viewerClaims,
-    profileId,
-  );
+  const {
+    profile,
+    viewerUniversityId,
+    ownerUniversityId,
+    ownerAvatarPublicId,
+    ownerAvatarVersion,
+  } = await findPublicTutorProfileInScope(viewerClaims, profileId);
 
   const [subjects, availabilities] = await Promise.all([
     Subject.find({
@@ -273,11 +344,11 @@ export async function getPublicTutorProfile(
       isActive: true,
       universityId: { $in: scopedUniversityIds(viewerUniversityId) },
     })
-      .select('name code')
+      .select("name code")
       .sort({ normalizedName: 1 })
       .lean(),
     RecurringAvailability.find({ tutorProfileId: profile._id })
-    .select('dayOfWeek startTime endTime timeZone')
+      .select("dayOfWeek startTime endTime timeZone")
       .sort({ dayOfWeek: 1, startTime: 1 })
       .lean(),
   ]);
@@ -288,6 +359,7 @@ export async function getPublicTutorProfile(
     bio: profile.bio,
     studyLevel: profile.studyLevel ?? null,
     universityId: ownerUniversityId?.toString() ?? null,
+    avatarUrl: avatarUrl(cloudName, ownerAvatarPublicId, ownerAvatarVersion),
     subjects: subjects.map((subject) => ({
       id: subject._id.toString(),
       name: subject.name,
@@ -302,10 +374,15 @@ export async function findPublicTutorProfileInScope(
   profileId: string,
 ) {
   const viewer = await findUser(viewerClaims.sub);
-  const profile = await TutorProfile.findOne({ _id: profileId, status: 'ACTIVE' }).lean();
+  const profile = await TutorProfile.findOne({
+    _id: profileId,
+    status: "ACTIVE",
+  }).lean();
   if (!profile) throw publicProfileNotFound();
 
-  const owner = await User.findById(profile.userId).select('universityId').lean();
+  const owner = await User.findById(profile.userId)
+    .select("universityId +avatarPublicId +avatarVersion")
+    .lean();
   if (!owner || !isInUniversityScope(owner.universityId, viewer.universityId)) {
     throw publicProfileNotFound();
   }
@@ -314,14 +391,18 @@ export async function findPublicTutorProfileInScope(
     profile,
     viewerUniversityId: viewer.universityId,
     ownerUniversityId: owner.universityId,
+    ownerAvatarPublicId: owner.avatarPublicId,
+    ownerAvatarVersion: owner.avatarVersion,
   };
 }
 
-export async function isTutorEligibleForRequests(userId: string): Promise<boolean> {
+export async function isTutorEligibleForRequests(
+  userId: string,
+): Promise<boolean> {
   if (!Types.ObjectId.isValid(userId)) return false;
   const [user, profile] = await Promise.all([
-    User.findById(userId).select('universityId').lean(),
-    TutorProfile.findOne({ userId, status: 'ACTIVE' }).lean(),
+    User.findById(userId).select("universityId").lean(),
+    TutorProfile.findOne({ userId, status: "ACTIVE" }).lean(),
   ]);
   if (!user || !profile || profile.bio.trim().length === 0) return false;
 
@@ -338,7 +419,10 @@ export async function isTutorEligibleForRequests(userId: string): Promise<boolea
 
 async function withProfileLock<T>(
   userId: string,
-  operation: (profile: InstanceType<typeof TutorProfile>, session: mongoose.ClientSession) => Promise<T>,
+  operation: (
+    profile: InstanceType<typeof TutorProfile>,
+    session: mongoose.ClientSession,
+  ) => Promise<T>,
 ): Promise<T> {
   const session = await mongoose.startSession();
   let result: { value: T } | undefined;
@@ -356,13 +440,14 @@ async function withProfileLock<T>(
   } finally {
     await session.endSession();
   }
-  if (!result) throw new Error('Tutor profile operation completed without a result.');
+  if (!result)
+    throw new Error("Tutor profile operation completed without a result.");
   return result.value;
 }
 
 async function assertNoOverlap(
   tutorProfileId: Types.ObjectId,
-  input: Pick<AvailabilityInput, 'dayOfWeek' | 'startTime' | 'endTime'>,
+  input: Pick<AvailabilityInput, "dayOfWeek" | "startTime" | "endTime">,
   excludedId: Types.ObjectId | undefined,
   session: mongoose.ClientSession,
 ): Promise<void> {
@@ -374,7 +459,11 @@ async function assertNoOverlap(
     ...(excludedId ? { _id: { $ne: excludedId } } : {}),
   }).session(session);
   if (overlapping) {
-    throw new ApiError(409, 'CONFLICT', 'Recurring availability overlaps an existing window.');
+    throw new ApiError(
+      409,
+      "CONFLICT",
+      "Recurring availability overlaps an existing window.",
+    );
   }
 }
 
@@ -389,13 +478,15 @@ async function areSubjectsInScope(
     isActive: true,
     universityId: { $in: scopedUniversityIds(universityId) },
   };
-  const query = Subject.find(filter).select('_id');
+  const query = Subject.find(filter).select("_id");
   if (session) query.session(session);
   const matches = await query.lean();
   return matches.length === subjectIds.length;
 }
 
-function scopedUniversityIds(universityId: Types.ObjectId | null | undefined): (Types.ObjectId | null)[] {
+function scopedUniversityIds(
+  universityId: Types.ObjectId | null | undefined,
+): (Types.ObjectId | null)[] {
   return universityId ? [null, universityId] : [null];
 }
 
@@ -403,7 +494,9 @@ function isInUniversityScope(
   ownerUniversityId: Types.ObjectId | null | undefined,
   viewerUniversityId: Types.ObjectId | null | undefined,
 ): boolean {
-  return !ownerUniversityId || Boolean(viewerUniversityId?.equals(ownerUniversityId));
+  return (
+    !ownerUniversityId || Boolean(viewerUniversityId?.equals(ownerUniversityId))
+  );
 }
 
 async function findUser(userId: string, session?: mongoose.ClientSession) {
@@ -414,7 +507,10 @@ async function findUser(userId: string, session?: mongoose.ClientSession) {
   return user;
 }
 
-async function findOwnTutorProfile(userId: string, session?: mongoose.ClientSession) {
+async function findOwnTutorProfile(
+  userId: string,
+  session?: mongoose.ClientSession,
+) {
   const query = TutorProfile.findOne({ userId });
   if (session) query.session(session);
   const profile = await query;
@@ -423,7 +519,10 @@ async function findOwnTutorProfile(userId: string, session?: mongoose.ClientSess
 }
 
 function ownProfileResponse(
-  profile: Pick<TutorProfileFields, 'displayName' | 'bio' | 'studyLevel' | 'subjectIds' | 'status'> & {
+  profile: Pick<
+    TutorProfileFields,
+    "displayName" | "bio" | "studyLevel" | "subjectIds" | "status"
+  > & {
     _id: Types.ObjectId;
     userId: Types.ObjectId;
     createdAt?: Date;
@@ -465,40 +564,46 @@ function availabilityResponse(availability: {
 }
 
 function assertUserRole(claims: AuthClaims): void {
-  if (claims.role !== 'USER') {
-    throw new ApiError(403, 'FORBIDDEN', 'Only USER accounts can manage tutor profiles.');
+  if (claims.role !== "USER") {
+    throw new ApiError(
+      403,
+      "FORBIDDEN",
+      "Only USER accounts can manage tutor profiles.",
+    );
   }
 }
 
 function validationError(path: string, message: string): ApiError {
-  return new ApiError(422, 'VALIDATION_ERROR', 'Request validation failed.', [{ path, message }]);
+  return new ApiError(422, "VALIDATION_ERROR", "Request validation failed.", [
+    { path, message },
+  ]);
 }
 
 function unauthorized(): ApiError {
-  return new ApiError(401, 'UNAUTHENTICATED', 'Authentication is required.');
+  return new ApiError(401, "UNAUTHENTICATED", "Authentication is required.");
 }
 
 function profileNotFound(): ApiError {
-  return new ApiError(404, 'NOT_FOUND', 'Tutor profile not found.');
+  return new ApiError(404, "NOT_FOUND", "Tutor profile not found.");
 }
 
 function publicProfileNotFound(): ApiError {
-  return new ApiError(404, 'NOT_FOUND', 'Tutor profile not found.');
+  return new ApiError(404, "NOT_FOUND", "Tutor profile not found.");
 }
 
 function availabilityNotFound(): ApiError {
-  return new ApiError(404, 'NOT_FOUND', 'Availability window not found.');
+  return new ApiError(404, "NOT_FOUND", "Availability window not found.");
 }
 
 function isTutorProfileDuplicate(error: unknown): boolean {
   return (
-    typeof error === 'object' &&
+    typeof error === "object" &&
     error !== null &&
-    'code' in error &&
+    "code" in error &&
     error.code === 11000 &&
-    'keyPattern' in error &&
-    typeof error.keyPattern === 'object' &&
+    "keyPattern" in error &&
+    typeof error.keyPattern === "object" &&
     error.keyPattern !== null &&
-    'userId' in error.keyPattern
+    "userId" in error.keyPattern
   );
 }

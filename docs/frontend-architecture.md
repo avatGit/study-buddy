@@ -41,7 +41,7 @@ Feature flow: **Page/Widgets -> BLoC/Cubit -> Repository contract -> Repository 
 | Reviews              | `SessionsPage`, `ApiInteractionsRepository` | Submit eligible learner reviews and list public tutor reviews.                       |
 | Notifications        | `NotificationsBloc`                         | Load/filter own notifications, optimistically mark read with rollback and deep-link.  |
 | Admin disputes       | Not in student app                          | Admin API supports dispute queue/detail/resolve; Flutter admin UI is not included.   |
-| Account              | `AccountCubit`                              | Account details and user-initiated logout.                                           |
+| Account              | `AuthCubit`                                 | Read account details, update the account full name/avatar, change the password, and log out. |
 
 Avoid a global BLoC for unrelated feature state. Reuse shared auth/session state only for cross-cutting identity and token lifecycle.
 
@@ -53,7 +53,7 @@ Startup -> refresh-token restore -> Sign in / Register
 Home tab -> nested destinations (when implemented): Tutor Search -> Tutor Profile -> Session Request
 Search tab -> tutor discovery and nested tutor/profile flows
 My Sessions tab -> session list and nested session detail/actions
-Profile tab -> current-user profile, reload, and sign out
+Profile tab -> compact identity header -> Manage Account (name, read-only email, avatar) or Password & Security
 Tutor profile -> nested Tutor Space -> Profile Editor -> Subjects -> Availability -> Preview -> Publish
 ```
 
@@ -63,7 +63,7 @@ The only top-level destinations are **Home**, **Search**, **My Sessions**, and *
 
 Use `API_BASE_URL` for environment-specific base URL configuration. The Dio interceptor adds the short-lived bearer access token. Concurrent `401` responses share one refresh future; the client calls `POST /api/auth/refresh` outside the authenticated interceptor, securely stores both rotated tokens before retrying, and retries each eligible request at most once. Login, registration, and refresh requests are never recursively refreshed. A failed refresh clears stored credentials and transitions to sign-in once. Store access and refresh credentials together in platform secure storage; never log them.
 
-On startup, restore a stored session by rotating its refresh token. Persist the returned access/refresh tokens in secure storage and place the returned user in the in-memory authenticated state; do not call `/api/users/me` again during that restore. Use authenticated `GET /api/users/me` only when explicitly reloading the current profile. Registration requires a trimmed `fullName` (1–120 characters), email and password, and may submit an optional `universityId` selected from the complete paginated public `GET /api/universities` catalogue; university names are never free-text input. Missing `fullName` on legacy accounts is represented as `null`, not inferred from email. Public registration cannot set `ADMIN`.
+On startup, restore a stored session by rotating its refresh token. Persist the returned access/refresh tokens in secure storage and place the returned user in the in-memory authenticated state; do not call `/api/users/me` again during that restore. Use authenticated `GET /api/users/me` only when explicitly reloading the current profile. The General Profile form updates only `fullName` through `PATCH /api/users/me`; email is shown read-only and cannot be changed. Changing a password sends the current and new passwords to `POST /api/users/me/password`; confirmation stays client-side. After a successful `204`, the API has revoked every `authSessions` record for the user and checks session activity on each protected request, so their existing access tokens are also invalid immediately. Flutter cancels pending API requests, clears in-memory and secure credentials, and the auth router redirects to `/auth`. On validation/network failure, the form stays on screen with its values intact. Registration requires a trimmed `fullName` (1–120 characters), email and password, and may submit an optional `universityId` selected from the complete paginated public `GET /api/universities` catalogue; university names are never free-text input. Missing `fullName` on legacy accounts is represented as `null`, not inferred from email. Public registration cannot set `ADMIN`.
 
 The “Forgot password?” action is visible only as disabled “Coming soon” UI. Password recovery and its API contract are deferred until email delivery and a secure reset-token flow are available; see [`frontend-api-needs.md`](frontend-api-needs.md).
 
@@ -79,7 +79,7 @@ Cache the main session list for a short, explicit TTL and invalidate it after su
 
 | App feature          | Implemented API endpoints used by this flow                                                                                                                       |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Auth/onboarding      | `POST /api/auth/register`, `/login`, `/refresh`, `/logout`; public `GET /api/universities`; authenticated `GET /api/users/me`                                     |
+| Auth/onboarding      | `POST /api/auth/register`, `/login`, `/refresh`, `/logout`; public `GET /api/universities`; authenticated `GET`/`PATCH /api/users/me`, `PUT`/`DELETE /api/users/me/avatar`, and `POST /api/users/me/password` |
 | Tutor search/profile | `GET /api/subjects`, `GET /api/tutors`, `GET /api/tutors/:id`                                                                                                      |
 | Tutor profile setup  | `/api/tutors/me/profile`, `/subjects`, `/availabilities`, `/exceptions`, `/publish`, `/unpublish`; `studyLevel` persists as `LICENCE`, `MASTER`, or `DOCTORAT` |
 | Requests             | `/api/session-requests` list/create and participant actions for accept, reject, counter-propose, accept counter-proposal, and cancel                          |
@@ -102,3 +102,9 @@ Use generated or hand-maintained typed DTOs aligned with the API specification.
 ## Delivery ownership and handoff
 
 Marieta owns Flutter authentication and discovery, then contributes to interaction flows. Francine owns tutor profile/availability and notifications after her API contribution and review. Dan owns backend and joins Flutter integration after core API delivery. Use the GitHub issues as the task source of truth and keep the Figma link and approved wireframes in the design document.
+
+## Profile avatar flow
+
+Manage Account uses the platform image picker for JPEG, PNG and WebP selection, shows a local preview, and uploads the selected bytes through the auth repository as multipart field `avatar`. The API limits files to 5 MiB, validates actual image data, strips metadata and normalizes to a 512×512 WebP. Upload progress and retryable provider/validation failures remain on the account screen. Removal requires confirmation and uses the authenticated `DELETE /api/users/me/avatar` route. Successful upload returns the updated safe current-user DTO; successful removal is followed by authenticated `GET /api/users/me` so the AuthCubit is refreshed. The client never sends Cloudinary credentials, a Cloudinary public ID, or an arbitrary avatar URL.
+
+Tutor search cards and public tutor profiles render `avatarUrl` only when the authorized API response includes it. Missing URLs and network image failures fall back to the tutor's initials. The API applies its existing ACTIVE-profile and university-scope checks before including the avatar; learner and draft avatars are not exposed by public tutor routes.

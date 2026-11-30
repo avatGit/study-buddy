@@ -4,8 +4,9 @@ info:
   version: 0.1.0
   description: |
     OpenAPI documentation for routes mounted by the current API implementation only.
-    All routes under /api/subjects and /api/tutors, plus GET /api/users/me, require
-    a Bearer access token, including public tutor reads. University affiliation is optional and self-declared.
+    All routes under /api/subjects and /api/tutors, plus /api/users/me and
+    /api/users/me/password, require a Bearer access token backed by an active
+    authSessions record, including public tutor reads. University affiliation is optional and self-declared.
     Users with a university see global and same-university records; users without one
     see global records only. Errors use the common {error:{code,message,status,details}}
     envelope; malformed JSON is 400, invalid request data is 422, and unknown routes
@@ -35,7 +36,7 @@ paths:
       operationId: getHealth
       summary: Check API liveness
       responses:
-        '200':
+        "200":
           description: The API process is responsive. This check does not verify database readiness.
           content:
             application/json:
@@ -61,28 +62,28 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RegistrationRequest'
+              $ref: "#/components/schemas/RegistrationRequest"
             example:
               fullName: Taylor Student
               email: learner@example.test
               password: choose-a-local-password
       responses:
-        '201':
+        "201":
           description: Account created and tokens issued.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthResponse'
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '413':
-          $ref: '#/components/responses/PayloadTooLarge'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-        '429':
-          $ref: '#/components/responses/RateLimited'
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /api/auth/login:
     post:
       tags: [Authentication]
@@ -93,24 +94,24 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CredentialsRequest'
+              $ref: "#/components/schemas/CredentialsRequest"
       responses:
-        '200':
+        "200":
           description: Authenticated user and rotated access/refresh credentials, including the public user fields.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthResponse'
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '413':
-          $ref: '#/components/responses/PayloadTooLarge'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-        '429':
-          $ref: '#/components/responses/RateLimited'
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /api/auth/refresh:
     post:
       tags: [Authentication]
@@ -131,20 +132,20 @@ paths:
                   minLength: 1
                   maxLength: 256
       responses:
-        '200':
+        "200":
           description: New access and refresh tokens issued with the current public user fields.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthResponse'
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '413':
-          $ref: '#/components/responses/PayloadTooLarge'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/auth/logout:
     post:
       tags: [Authentication]
@@ -153,14 +154,14 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        '204':
+        "204":
           description: Session revoked. No response body.
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/universities:
     get:
       tags: [Universities]
@@ -170,33 +171,33 @@ paths:
         Returns active universities only, sorted by name ascending then stable ID.
         Affiliation is optional and self-declared; membership is not verified.
       parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
       responses:
-        '200':
+        "200":
           description: Paginated active university catalogue.
           content:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/PaginatedResponse'
+                  - $ref: "#/components/schemas/PaginatedResponse"
                   - type: object
                     properties:
                       items:
                         type: array
                         items:
-                          $ref: '#/components/schemas/University'
+                          $ref: "#/components/schemas/University"
               example:
                 items:
-                  - id: '670000000000000000000001'
+                  - id: "670000000000000000000001"
                     name: Example University
                 page: 1
                 limit: 20
                 total: 1
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/users/me:
     get:
       tags: [Users]
@@ -208,21 +209,173 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        '200':
+        "200":
           description: Current user's public fields.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CurrentUserResponse'
+                $ref: "#/components/schemas/CurrentUserResponse"
               example:
                 user:
-                  id: '670000000000000000000001'
+                  id: "670000000000000000000001"
                   fullName: Taylor Student
                   email: taylor@example.test
                   role: USER
                   universityId: null
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
+                  avatarUrl: null
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    patch:
+      tags: [Users]
+      operationId: updateCurrentUser
+      summary: Update the authenticated user's full name
+      description: |
+        Selects the account only from the verified access-token subject. The only
+        accepted field is fullName; it is trimmed and must contain 1–120 characters.
+        Email, role, university affiliation and tutor profile display name are not changed.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCurrentUserRequest"
+            example:
+              fullName: Taylor Student
+      responses:
+        "200":
+          description: Updated public account profile.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUserResponse"
+              example:
+                user:
+                  id: "670000000000000000000001"
+                  fullName: Taylor Student
+                  email: taylor@example.test
+                  role: USER
+                  universityId: null
+                  avatarUrl: null
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/users/me/avatar:
+    put:
+      tags: [Users]
+      operationId: uploadCurrentUserAvatar
+      summary: Upload the authenticated user's profile photo
+      description: |
+        Accepts exactly one multipart file named `avatar`, up to 5 MiB. JPEG, PNG,
+        and WebP are accepted only when the actual bytes match the declared type and
+        decode as a valid image. The server strips metadata, crops/resizes to a 512px
+        square WebP, and stores only the Cloudinary public ID and version in MongoDB.
+        Cloudinary credentials are server-only. When storage is not configured, the
+        API remains available and this operation returns 503 SERVICE_UNAVAILABLE.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [avatar]
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG or WebP image; maximum 5 MiB.
+      responses:
+        "200":
+          description: Updated safe current-user DTO.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUserResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "502":
+          description: Avatar provider rejected or failed the upload.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: Cloudinary storage is not configured.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags: [Users]
+      operationId: deleteCurrentUserAvatar
+      summary: Remove the authenticated user's profile photo
+      description: |
+        Clears the avatar belonging to the authenticated token subject. No provider
+        identifier is accepted from the client. Repeated deletion is idempotent.
+        Cloudinary cleanup follows the database update and is best effort, so a
+        provider outage cannot leave the user's account pointing to a deleted asset.
+      security:
+        - BearerAuth: []
+      responses:
+        "204":
+          description: Avatar removed or already absent.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          description: Cloudinary storage is not configured.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/users/me/password:
+    post:
+      tags: [Users]
+      operationId: changeCurrentUserPassword
+      summary: Change the authenticated user's password
+      description: |
+        Verifies currentPassword, hashes newPassword with Argon2id, then atomically
+        updates the password and revokes every refresh-token session for this user.
+        The authentication middleware checks the associated authSessions record for
+        every protected access-token request, so all previously issued access tokens
+        become invalid immediately after the transaction commits. The Flutter client
+        clears its local tokens and navigates to sign-in after this response.
+        Password confirmation is a client-side form check and is not accepted here.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeCurrentPasswordRequest"
+            example:
+              currentPassword: previous-password
+              newPassword: replacement-password
+      responses:
+        "204":
+          description: Password changed; all existing refresh and access-token sessions are revoked.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          description: Invalid password fields or currentPassword does not match. No password values are echoed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /api/subjects:
     get:
       tags: [Subjects]
@@ -236,37 +389,37 @@ paths:
       security:
         - BearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
       responses:
-        '200':
+        "200":
           description: Paginated subject catalogue.
           content:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/PaginatedResponse'
+                  - $ref: "#/components/schemas/PaginatedResponse"
                   - type: object
                     properties:
                       items:
                         type: array
                         items:
-                          $ref: '#/components/schemas/Subject'
+                          $ref: "#/components/schemas/Subject"
               example:
                 items:
-                  - id: '670000000000000000000002'
+                  - id: "670000000000000000000002"
                     name: Mathematics
                     code: MATH
                     universityId: null
                 page: 1
                 limit: 20
                 total: 1
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/tutors:
     get:
       tags: [Tutors]
@@ -290,7 +443,7 @@ paths:
           description: Active subject in the caller's scope; unavailable/out-of-scope IDs return an empty result.
           required: false
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
         - name: minRating
           in: query
           description: Decimal threshold from 0 through 5. Profiles with no reviews have rating 0.
@@ -307,8 +460,8 @@ paths:
             type: integer
             minimum: 0
             maximum: 6
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
         - name: sort
           in: query
           description: |
@@ -321,27 +474,27 @@ paths:
             enum: [rating_desc, newest, name_asc]
             default: rating_desc
       responses:
-        '200':
+        "200":
           description: Paginated public tutor cards after all filters.
           content:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/PaginatedResponse'
+                  - $ref: "#/components/schemas/PaginatedResponse"
                   - type: object
                     properties:
                       items:
                         type: array
                         items:
-                          $ref: '#/components/schemas/TutorCard'
+                          $ref: "#/components/schemas/TutorCard"
               example:
                 items:
-                  - id: '670000000000000000000021'
+                  - id: "670000000000000000000021"
                     displayName: Alex Morgan
                     bio: Peer tutor offering friendly mathematics and physics support.
-                    universityId: '670000000000000000000001'
+                    universityId: "670000000000000000000001"
                     subjects:
-                      - id: '670000000000000000000002'
+                      - id: "670000000000000000000002"
                         name: Mathematics
                         code: MATH
                         universityId: null
@@ -350,12 +503,12 @@ paths:
                 page: 1
                 limit: 20
                 total: 1
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/tutors/{id}:
     get:
       tags: [Tutors]
@@ -373,20 +526,20 @@ paths:
           required: true
           description: Tutor profile ObjectId.
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       responses:
-        '200':
+        "200":
           description: Public fields for an ACTIVE tutor.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PublicTutorProfile'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/PublicTutorProfile"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/tutors/{id}/reviews:
     get:
       tags: [Reviews]
@@ -404,30 +557,30 @@ paths:
           required: true
           description: Tutor profile ObjectId.
           schema:
-            $ref: '#/components/schemas/ObjectId'
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
+            $ref: "#/components/schemas/ObjectId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
       responses:
-        '200':
+        "200":
           description: Paginated visible reviews. Defaults to page 1 and 20 items; limit is at most 100.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReviewPage'
+                $ref: "#/components/schemas/ReviewPage"
               example:
                 items:
-                  - id: '670000000000000000000010'
+                  - id: "670000000000000000000010"
                     rating: 5
-                    createdAt: '2025-01-15T12:00:00.000Z'
+                    createdAt: "2025-01-15T12:00:00.000Z"
                 page: 1
                 limit: 20
                 total: 1
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/tutors/me/profile:
     get:
       tags: [Tutors]
@@ -437,18 +590,18 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        '200':
+        "200":
           description: Owner profile.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OwnTutorProfile'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/OwnTutorProfile"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
     put:
       tags: [Tutors]
       operationId: saveOwnTutorProfile
@@ -477,37 +630,37 @@ paths:
                   maxLength: 5000
                 studyLevel:
                   oneOf:
-                    - $ref: '#/components/schemas/TutorStudyLevel'
-                    - type: 'null'
+                    - $ref: "#/components/schemas/TutorStudyLevel"
+                    - type: "null"
                   description: Optional persisted study level; null clears it.
                 universityId:
                   oneOf:
-                    - $ref: '#/components/schemas/ObjectId'
-                    - type: 'null'
+                    - $ref: "#/components/schemas/ObjectId"
+                    - type: "null"
                   description: Optional self-declared affiliation; null clears it.
       responses:
-        '200':
+        "200":
           description: Existing profile updated.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OwnTutorProfile'
-        '201':
+                $ref: "#/components/schemas/OwnTutorProfile"
+        "201":
           description: DRAFT profile created.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OwnTutorProfile'
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/OwnTutorProfile"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/tutors/me/subjects:
     put:
       tags: [Tutors]
@@ -530,24 +683,24 @@ paths:
                   maxItems: 100
                   uniqueItems: true
                   items:
-                    $ref: '#/components/schemas/ObjectId'
+                    $ref: "#/components/schemas/ObjectId"
       responses:
-        '200':
+        "200":
           description: Updated owner profile.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OwnTutorProfile'
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/OwnTutorProfile"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/tutors/me/availabilities:
     get:
       tags: [Tutors]
@@ -556,7 +709,7 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        '200':
+        "200":
           description: Owner-scoped, unpaginated availability list, sorted by weekday and start time.
           content:
             application/json:
@@ -567,13 +720,13 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: '#/components/schemas/RecurringAvailability'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                      $ref: "#/components/schemas/RecurringAvailability"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
     post:
       tags: [Tutors]
       operationId: createOwnAvailability
@@ -586,31 +739,31 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RecurringAvailabilityInput'
+              $ref: "#/components/schemas/RecurringAvailabilityInput"
             example:
               dayOfWeek: 1
-              startTime: '09:00'
-              endTime: '11:00'
+              startTime: "09:00"
+              endTime: "11:00"
               timeZone: Europe/Paris
       responses:
-        '201':
+        "201":
           description: Availability created.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RecurringAvailability'
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/RecurringAvailability"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/tutors/me/availabilities/{availabilityId}:
     patch:
       tags: [Tutors]
@@ -624,32 +777,32 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RecurringAvailabilityPatch'
+              $ref: "#/components/schemas/RecurringAvailabilityPatch"
       responses:
-        '200':
+        "200":
           description: Updated availability.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RecurringAvailability'
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/RecurringAvailability"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
     delete:
       tags: [Tutors]
       operationId: deleteOwnAvailability
@@ -661,18 +814,18 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       responses:
-        '204':
+        "204":
           description: Availability deleted. No response body.
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/tutors/me/exceptions:
     get:
       tags: [Tutors]
@@ -682,7 +835,7 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        '200':
+        "200":
           description: Owner-scoped, unpaginated exception list.
           content:
             application/json:
@@ -693,13 +846,13 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: '#/components/schemas/AvailabilityException'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                      $ref: "#/components/schemas/AvailabilityException"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
     post:
       tags: [Tutors]
       operationId: createOwnAvailabilityException
@@ -717,38 +870,38 @@ paths:
           application/json:
             schema:
               oneOf:
-                - $ref: '#/components/schemas/BlockDayInput'
-                - $ref: '#/components/schemas/BlockTimeInput'
+                - $ref: "#/components/schemas/BlockDayInput"
+                - $ref: "#/components/schemas/BlockTimeInput"
             examples:
               blockDay:
                 value:
-                  date: '2030-04-15'
+                  date: "2030-04-15"
                   kind: BLOCK_DAY
                   timeZone: Europe/Paris
               blockTime:
                 value:
-                  date: '2030-04-15'
+                  date: "2030-04-15"
                   kind: BLOCK_TIME
                   timeZone: Europe/Paris
-                  startTime: '09:00'
-                  endTime: '11:00'
+                  startTime: "09:00"
+                  endTime: "11:00"
       responses:
-        '201':
+        "201":
           description: Exception created.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AvailabilityException'
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/AvailabilityException"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/tutors/me/exceptions/{exceptionId}:
     patch:
       tags: [Tutors]
@@ -765,30 +918,30 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AvailabilityExceptionPatch'
+              $ref: "#/components/schemas/AvailabilityExceptionPatch"
       responses:
-        '200':
+        "200":
           description: Updated exception.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AvailabilityException'
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/AvailabilityException"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
     delete:
       tags: [Tutors]
       operationId: deleteOwnAvailabilityException
@@ -800,18 +953,18 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       responses:
-        '204':
+        "204":
           description: Exception deleted. No response body.
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/tutors/me/publish:
     post:
       tags: [Tutors]
@@ -824,22 +977,22 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        '200':
+        "200":
           description: Profile published as ACTIVE.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OwnTutorProfile'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/OwnTutorProfile"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/tutors/me/unpublish:
     post:
       tags: [Tutors]
@@ -849,20 +1002,20 @@ paths:
       security:
         - BearerAuth: []
       responses:
-        '200':
+        "200":
           description: Profile returned to DRAFT.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OwnTutorProfile'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
+                $ref: "#/components/schemas/OwnTutorProfile"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /api/session-requests:
     post:
       tags: [SessionRequests]
@@ -875,22 +1028,22 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateSessionRequest'
+              $ref: "#/components/schemas/CreateSessionRequest"
       responses:
-        '201':
+        "201":
           description: Session request created in PENDING status.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionRequest'
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/SessionRequest"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
     get:
       tags: [SessionRequests]
       operationId: listSessionRequests
@@ -915,23 +1068,31 @@ paths:
           name: status
           schema:
             type: string
-            enum: [PENDING, COUNTER_PROPOSED, ACCEPTED, REJECTED, CANCELLED, EXPIRED]
+            enum:
+              [
+                PENDING,
+                COUNTER_PROPOSED,
+                ACCEPTED,
+                REJECTED,
+                CANCELLED,
+                EXPIRED,
+              ]
         - in: query
           name: role
           schema:
             type: string
             enum: [learner, tutor]
       responses:
-        '200':
+        "200":
           description: Paginated session requests where the caller is learner or targeted tutor.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionRequestPage'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/SessionRequestPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/session-requests/{id}:
     get:
       tags: [SessionRequests]
@@ -944,20 +1105,20 @@ paths:
           name: id
           required: true
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       responses:
-        '200':
+        "200":
           description: Session request details.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/SessionRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/session-requests/{id}/accept:
     post:
       tags: [SessionRequests]
@@ -970,24 +1131,24 @@ paths:
           name: id
           required: true
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       responses:
-        '201':
+        "201":
           description: Request accepted and one UPCOMING session created atomically.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Session'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/Session"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/session-requests/{id}/reject:
     post:
       tags: [SessionRequests]
@@ -1000,24 +1161,24 @@ paths:
           name: id
           required: true
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       responses:
-        '200':
+        "200":
           description: Request marked REJECTED.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/SessionRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/session-requests/{id}/counter-proposals:
     post:
       tags: [SessionRequests]
@@ -1030,32 +1191,32 @@ paths:
           name: id
           required: true
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CounterProposalRequest'
+              $ref: "#/components/schemas/CounterProposalRequest"
       responses:
-        '200':
+        "200":
           description: Request updated to COUNTER_PROPOSED without extending expiresAt.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionRequest'
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/SessionRequest"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/session-requests/{id}/accept-counter-proposal:
     post:
       tags: [SessionRequests]
@@ -1068,24 +1229,24 @@ paths:
           name: id
           required: true
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       responses:
-        '201':
+        "201":
           description: Counter-proposal accepted and one UPCOMING session created atomically.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Session'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/Session"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/session-requests/{id}/cancel:
     post:
       tags: [SessionRequests]
@@ -1098,24 +1259,24 @@ paths:
           name: id
           required: true
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       responses:
-        '200':
+        "200":
           description: Request marked CANCELLED.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/SessionRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/sessions:
     get:
       tags: [Sessions]
@@ -1146,7 +1307,16 @@ paths:
           name: status
           schema:
             type: string
-            enum: [UPCOMING, CANCELLED, HELD, NO_SHOW_LEARNER, NO_SHOW_TUTOR, DISPUTED, RESOLVED_NO_FAULT]
+            enum:
+              [
+                UPCOMING,
+                CANCELLED,
+                HELD,
+                NO_SHOW_LEARNER,
+                NO_SHOW_TUTOR,
+                DISPUTED,
+                RESOLVED_NO_FAULT,
+              ]
         - in: query
           name: from
           schema:
@@ -1158,16 +1328,16 @@ paths:
             type: string
             format: date-time
       responses:
-        '200':
+        "200":
           description: Paginated sessions for the authenticated participant.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionPage'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/SessionPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/sessions/{id}:
     get:
       tags: [Sessions]
@@ -1180,20 +1350,20 @@ paths:
           name: id
           required: true
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       responses:
-        '200':
+        "200":
           description: Session details.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Session'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/Session"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/sessions/{id}/cancel:
     post:
       tags: [Sessions]
@@ -1206,30 +1376,30 @@ paths:
           name: id
           required: true
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CancelSessionRequest'
+              $ref: "#/components/schemas/CancelSessionRequest"
       responses:
-        '200':
+        "200":
           description: Session marked CANCELLED.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Session'
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/sessions/{id}/complete:
     post:
       tags: [Sessions]
@@ -1242,32 +1412,32 @@ paths:
           name: id
           required: true
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CompleteSessionRequest'
+              $ref: "#/components/schemas/CompleteSessionRequest"
       responses:
-        '200':
+        "200":
           description: Session outcome recorded.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Session'
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/sessions/{id}/disputes:
     post:
       tags: [Sessions]
@@ -1280,32 +1450,32 @@ paths:
           name: id
           required: true
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/OpenDisputeRequest'
+              $ref: "#/components/schemas/OpenDisputeRequest"
       responses:
-        '201':
+        "201":
           description: Dispute opened and session marked DISPUTED atomically.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Dispute'
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/Dispute"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/sessions/{id}/reviews:
     post:
       tags: [Reviews]
@@ -1324,40 +1494,40 @@ paths:
           required: true
           description: Session ObjectId.
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateReviewRequest'
+              $ref: "#/components/schemas/CreateReviewRequest"
             example:
               rating: 5
       responses:
-        '201':
+        "201":
           description: Rating created; tutor averageRating and reviewCount were recomputed from non-hidden reviews.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Review'
+                $ref: "#/components/schemas/Review"
               example:
-                id: '670000000000000000000010'
+                id: "670000000000000000000010"
                 rating: 5
-                createdAt: '2025-01-15T12:00:00.000Z'
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
+                createdAt: "2025-01-15T12:00:00.000Z"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
           description: Session is ineligible, has an OPEN dispute, or already has a review.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
               examples:
                 ineligibleSession:
                   summary: Session is not in final HELD state
@@ -1383,10 +1553,10 @@ paths:
                       message: A review already exists for this session.
                       status: 409
                       details: []
-        '413':
-          $ref: '#/components/responses/PayloadTooLarge'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/disputes/{id}:
     get:
       tags: [Disputes]
@@ -1404,20 +1574,20 @@ paths:
           name: id
           required: true
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       responses:
-        '200':
+        "200":
           description: Minimal dispute status for an authorized participant.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ParticipantDispute'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/ParticipantDispute"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/admin/disputes:
     get:
       tags: [AdminDisputes]
@@ -1445,18 +1615,18 @@ paths:
             type: string
             enum: [OPEN, RESOLVED]
       responses:
-        '200':
+        "200":
           description: Paginated disputes.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DisputePage'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/DisputePage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/admin/disputes/{id}:
     get:
       tags: [AdminDisputes]
@@ -1469,22 +1639,22 @@ paths:
           name: id
           required: true
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       responses:
-        '200':
+        "200":
           description: Dispute with session and participant context.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AdminDisputeDetail'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/AdminDisputeDetail"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/admin/disputes/{id}/resolve:
     post:
       tags: [AdminDisputes]
@@ -1497,32 +1667,32 @@ paths:
           name: id
           required: true
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ResolveDisputeRequest'
+              $ref: "#/components/schemas/ResolveDisputeRequest"
       responses:
-        '200':
+        "200":
           description: Dispute resolved and session updated.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Dispute'
-        '400':
-          $ref: '#/components/responses/MalformedRequest'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/Dispute"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/notifications:
     get:
       tags: [Notifications]
@@ -1544,8 +1714,8 @@ paths:
       security:
         - BearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
         - name: read
           in: query
           required: false
@@ -1553,27 +1723,27 @@ paths:
           schema:
             type: boolean
       responses:
-        '200':
+        "200":
           description: Paginated recipient-owned notifications.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/NotificationPage'
+                $ref: "#/components/schemas/NotificationPage"
               example:
                 items:
-                  - id: '670000000000000000000010'
+                  - id: "670000000000000000000010"
                     type: SESSION_REQUEST_CREATED
                     resourceType: SESSION_REQUEST
-                    resourceId: '670000000000000000000011'
+                    resourceId: "670000000000000000000011"
                     readAt: null
-                    createdAt: '2026-11-29T12:00:00.000Z'
+                    createdAt: "2026-11-29T12:00:00.000Z"
                 page: 1
                 limit: 20
                 total: 1
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/notifications/{id}/read:
     patch:
       tags: [Notifications]
@@ -1593,20 +1763,20 @@ paths:
           required: true
           description: Notification ObjectId.
           schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
       responses:
-        '200':
+        "200":
           description: The owned notification with a stable readAt timestamp.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Notification'
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+                $ref: "#/components/schemas/Notification"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 components:
   securitySchemes:
     BearerAuth:
@@ -1637,8 +1807,8 @@ components:
   schemas:
     ObjectId:
       type: string
-      pattern: '^[a-fA-F0-9]{24}$'
-      examples: ['670000000000000000000001']
+      pattern: "^[a-fA-F0-9]{24}$"
+      examples: ["670000000000000000000001"]
     ErrorDetail:
       type: object
       required: [path, message]
@@ -1664,7 +1834,7 @@ components:
             details:
               type: array
               items:
-                $ref: '#/components/schemas/ErrorDetail'
+                $ref: "#/components/schemas/ErrorDetail"
     PaginatedResponse:
       type: object
       required: [items, page, limit, total]
@@ -1697,7 +1867,7 @@ components:
       required: [id, rating, createdAt]
       properties:
         id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         rating:
           type: integer
           minimum: 1
@@ -1707,43 +1877,53 @@ components:
           format: date-time
     ReviewPage:
       allOf:
-        - $ref: '#/components/schemas/PaginatedResponse'
+        - $ref: "#/components/schemas/PaginatedResponse"
         - type: object
           properties:
             items:
               type: array
               items:
-                $ref: '#/components/schemas/Review'
+                $ref: "#/components/schemas/Review"
     Notification:
       type: object
       additionalProperties: false
       required: [id, type, resourceType, resourceId, readAt, createdAt]
       properties:
         id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         type:
           type: string
-          enum: [SESSION_REQUEST_CREATED, SESSION_REQUEST_ACCEPTED, SESSION_REQUEST_REJECTED, SESSION_REQUEST_COUNTER_PROPOSED, SESSION_COUNTER_PROPOSAL_ACCEPTED, SESSION_CANCELLED, DISPUTE_OPENED, DISPUTE_RESOLVED]
+          enum:
+            [
+              SESSION_REQUEST_CREATED,
+              SESSION_REQUEST_ACCEPTED,
+              SESSION_REQUEST_REJECTED,
+              SESSION_REQUEST_COUNTER_PROPOSED,
+              SESSION_COUNTER_PROPOSAL_ACCEPTED,
+              SESSION_CANCELLED,
+              DISPUTE_OPENED,
+              DISPUTE_RESOLVED,
+            ]
         resourceType:
           type: string
           enum: [SESSION_REQUEST, SESSION, DISPUTE]
         resourceId:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         readAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
         createdAt:
           type: string
           format: date-time
     NotificationPage:
       allOf:
-        - $ref: '#/components/schemas/PaginatedResponse'
+        - $ref: "#/components/schemas/PaginatedResponse"
         - type: object
           properties:
             items:
               type: array
               items:
-                $ref: '#/components/schemas/Notification'
+                $ref: "#/components/schemas/Notification"
     CredentialsRequest:
       type: object
       required: [email, password]
@@ -1759,7 +1939,7 @@ components:
           maxLength: 128
     RegistrationRequest:
       allOf:
-        - $ref: '#/components/schemas/CredentialsRequest'
+        - $ref: "#/components/schemas/CredentialsRequest"
         - type: object
           required: [fullName]
           properties:
@@ -1769,13 +1949,13 @@ components:
               maxLength: 120
               description: Trimmed, international names supported.
             universityId:
-              $ref: '#/components/schemas/ObjectId'
+              $ref: "#/components/schemas/ObjectId"
     AuthResponse:
       type: object
       required: [user, accessToken, refreshToken]
       properties:
         user:
-          $ref: '#/components/schemas/PublicUser'
+          $ref: "#/components/schemas/PublicUser"
         accessToken:
           type: string
           description: Short-lived Bearer JWT. Do not log or expose it.
@@ -1787,17 +1967,42 @@ components:
       required: [user]
       properties:
         user:
-          $ref: '#/components/schemas/PublicUser'
+          $ref: "#/components/schemas/PublicUser"
+    UpdateCurrentUserRequest:
+      type: object
+      additionalProperties: false
+      required: [fullName]
+      properties:
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Trimmed before validation and storage; must not be empty.
+    ChangeCurrentPasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+          minLength: 8
+          maxLength: 128
+          writeOnly: true
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 128
+          writeOnly: true
     PublicUser:
       type: object
-      required: [id, fullName, email, role, universityId]
+      required: [id, fullName, email, role, universityId, avatarUrl]
       properties:
         id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         fullName:
           type:
             - string
-            - 'null'
+            - "null"
           maxLength: 120
           description: Null for legacy accounts without a stored full name.
         email:
@@ -1808,14 +2013,20 @@ components:
           enum: [USER, ADMIN]
         universityId:
           oneOf:
-            - $ref: '#/components/schemas/ObjectId'
-            - type: 'null'
+            - $ref: "#/components/schemas/ObjectId"
+            - type: "null"
+        avatarUrl:
+          oneOf:
+            - type: string
+              format: uri
+            - type: "null"
+          description: Derived server-side from Cloudinary metadata; never client supplied.
     University:
       type: object
       required: [id, name]
       properties:
         id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         name:
           type: string
     Subject:
@@ -1823,37 +2034,54 @@ components:
       required: [id, name, universityId]
       properties:
         id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         name:
           type: string
         code:
           type: string
         universityId:
           oneOf:
-            - $ref: '#/components/schemas/ObjectId'
-            - type: 'null'
+            - $ref: "#/components/schemas/ObjectId"
+            - type: "null"
     TutorCard:
       type: object
-      required: [id, displayName, bio, studyLevel, universityId, subjects, averageRating, reviewCount]
+      required:
+        [
+          id,
+          displayName,
+          bio,
+          studyLevel,
+          universityId,
+          subjects,
+          averageRating,
+          reviewCount,
+          avatarUrl,
+        ]
       properties:
         id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         displayName:
           type: string
         bio:
           type: string
         studyLevel:
           oneOf:
-            - $ref: '#/components/schemas/TutorStudyLevel'
-            - type: 'null'
+            - $ref: "#/components/schemas/TutorStudyLevel"
+            - type: "null"
         universityId:
           oneOf:
-            - $ref: '#/components/schemas/ObjectId'
-            - type: 'null'
+            - $ref: "#/components/schemas/ObjectId"
+            - type: "null"
+        avatarUrl:
+          oneOf:
+            - type: string
+              format: uri
+            - type: "null"
+          description: Returned only for ACTIVE tutor profiles visible under existing university scope rules.
         subjects:
           type: array
           items:
-            $ref: '#/components/schemas/Subject'
+            $ref: "#/components/schemas/Subject"
         averageRating:
           type: number
           minimum: 0
@@ -1866,7 +2094,7 @@ components:
       required: [id, name]
       properties:
         id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         name:
           type: string
         code:
@@ -1876,68 +2104,85 @@ components:
       required: [id, dayOfWeek, startTime, endTime, timeZone]
       properties:
         id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         dayOfWeek:
           type: integer
           minimum: 0
           maximum: 6
         startTime:
           type: string
-          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
         endTime:
           type: string
-          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
         timeZone:
           type: string
           description: Valid IANA time-zone identifier.
     PublicTutorProfile:
       type: object
-      required: [id, displayName, bio, studyLevel, universityId, subjects, availabilities]
+      required:
+        [
+          id,
+          displayName,
+          bio,
+          studyLevel,
+          universityId,
+          subjects,
+          availabilities,
+          avatarUrl,
+        ]
       properties:
         id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         displayName:
           type: string
         bio:
           type: string
         studyLevel:
           oneOf:
-            - $ref: '#/components/schemas/TutorStudyLevel'
-            - type: 'null'
+            - $ref: "#/components/schemas/TutorStudyLevel"
+            - type: "null"
         universityId:
           oneOf:
-            - $ref: '#/components/schemas/ObjectId'
-            - type: 'null'
+            - $ref: "#/components/schemas/ObjectId"
+            - type: "null"
+        avatarUrl:
+          oneOf:
+            - type: string
+              format: uri
+            - type: "null"
+          description: Returned only for ACTIVE tutor profiles visible under existing university scope rules.
         subjects:
           type: array
           items:
-            $ref: '#/components/schemas/PublicTutorSubject'
+            $ref: "#/components/schemas/PublicTutorSubject"
         availabilities:
           type: array
           items:
-            $ref: '#/components/schemas/PublicAvailability'
+            $ref: "#/components/schemas/PublicAvailability"
     OwnTutorProfile:
       type: object
-      required: [id, displayName, bio, studyLevel, universityId, subjectIds, status]
+      required:
+        [id, displayName, bio, studyLevel, universityId, subjectIds, status]
       properties:
         id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         displayName:
           type: string
         bio:
           type: string
         studyLevel:
           oneOf:
-            - $ref: '#/components/schemas/TutorStudyLevel'
-            - type: 'null'
+            - $ref: "#/components/schemas/TutorStudyLevel"
+            - type: "null"
         universityId:
           oneOf:
-            - $ref: '#/components/schemas/ObjectId'
-            - type: 'null'
+            - $ref: "#/components/schemas/ObjectId"
+            - type: "null"
         subjectIds:
           type: array
           items:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: "#/components/schemas/ObjectId"
         status:
           type: string
           enum: [DRAFT, ACTIVE, SUSPENDED]
@@ -1955,9 +2200,9 @@ components:
       required: [id, sessionId, type, status, createdAt]
       properties:
         id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         sessionId:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         type:
           type: string
           enum: [NO_SHOW_TUTOR, CONTEST_HELD, CONTEST_NO_SHOW_LEARNER]
@@ -1984,10 +2229,10 @@ components:
           maximum: 6
         startTime:
           type: string
-          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
         endTime:
           type: string
-          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
           description: Must be later than startTime; overnight windows are unsupported.
         timeZone:
           type: string
@@ -2003,29 +2248,30 @@ components:
           maximum: 6
         startTime:
           type: string
-          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
         endTime:
           type: string
-          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
         timeZone:
           type: string
           description: Valid IANA time-zone identifier.
     RecurringAvailability:
       type: object
-      required: [id, dayOfWeek, startTime, endTime, timeZone, createdAt, updatedAt]
+      required:
+        [id, dayOfWeek, startTime, endTime, timeZone, createdAt, updatedAt]
       properties:
         id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         dayOfWeek:
           type: integer
           minimum: 0
           maximum: 6
         startTime:
           type: string
-          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
         endTime:
           type: string
-          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
         timeZone:
           type: string
           description: Valid IANA time-zone identifier.
@@ -2067,10 +2313,10 @@ components:
           description: Valid IANA time-zone identifier.
         startTime:
           type: string
-          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
         endTime:
           type: string
-          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
           description: Must be later than startTime on the same local date.
     AvailabilityExceptionPatch:
       type: object
@@ -2088,17 +2334,17 @@ components:
           description: Valid IANA time-zone identifier.
         startTime:
           type: string
-          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
         endTime:
           type: string
-          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
       description: The merged result must satisfy the selected exception kind and local date/time rules.
     AvailabilityException:
       type: object
       required: [id, date, kind, timeZone, createdAt, updatedAt]
       properties:
         id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         date:
           type: string
           format: date
@@ -2109,10 +2355,10 @@ components:
           type: string
         startTime:
           type: string
-          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
         endTime:
           type: string
-          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
         createdAt:
           type: string
           format: date-time
@@ -2126,9 +2372,9 @@ components:
       required: [tutorProfileId, subjectId, startAt, endAt, timeZone]
       properties:
         tutorProfileId:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         subjectId:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         startAt:
           type: string
           format: date-time
@@ -2166,16 +2412,29 @@ components:
           type: string
     SessionRequest:
       type: object
-      required: [id, learnerId, tutorProfileId, subjectId, startAt, endAt, timeZone, status, expiresAt, createdAt, updatedAt]
+      required:
+        [
+          id,
+          learnerId,
+          tutorProfileId,
+          subjectId,
+          startAt,
+          endAt,
+          timeZone,
+          status,
+          expiresAt,
+          createdAt,
+          updatedAt,
+        ]
       properties:
         id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         learnerId:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         tutorProfileId:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         subjectId:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         startAt:
           type: string
           format: date-time
@@ -2186,14 +2445,15 @@ components:
           type: string
         status:
           type: string
-          enum: [PENDING, COUNTER_PROPOSED, ACCEPTED, REJECTED, CANCELLED, EXPIRED]
+          enum:
+            [PENDING, COUNTER_PROPOSED, ACCEPTED, REJECTED, CANCELLED, EXPIRED]
         expiresAt:
           type: string
           format: date-time
         counterProposal:
-          $ref: '#/components/schemas/CounterProposal'
+          $ref: "#/components/schemas/CounterProposal"
         sessionId:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         rejectionReason:
           type: string
           example: SLOT_BOOKED
@@ -2210,7 +2470,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/SessionRequest'
+            $ref: "#/components/schemas/SessionRequest"
         page:
           type: integer
           minimum: 1
@@ -2223,18 +2483,31 @@ components:
           minimum: 0
     Session:
       type: object
-      required: [id, requestId, learnerId, tutorProfileId, subjectId, startAt, endAt, timeZone, status, createdAt, updatedAt]
+      required:
+        [
+          id,
+          requestId,
+          learnerId,
+          tutorProfileId,
+          subjectId,
+          startAt,
+          endAt,
+          timeZone,
+          status,
+          createdAt,
+          updatedAt,
+        ]
       properties:
         id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         requestId:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         learnerId:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         tutorProfileId:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         subjectId:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         startAt:
           type: string
           format: date-time
@@ -2245,12 +2518,21 @@ components:
           type: string
         status:
           type: string
-          enum: [UPCOMING, CANCELLED, HELD, NO_SHOW_LEARNER, NO_SHOW_TUTOR, DISPUTED, RESOLVED_NO_FAULT]
+          enum:
+            [
+              UPCOMING,
+              CANCELLED,
+              HELD,
+              NO_SHOW_LEARNER,
+              NO_SHOW_TUTOR,
+              DISPUTED,
+              RESOLVED_NO_FAULT,
+            ]
         completedAt:
           type: string
           format: date-time
         cancelledBy:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         cancelledAt:
           type: string
           format: date-time
@@ -2269,7 +2551,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/Session'
+            $ref: "#/components/schemas/Session"
         page:
           type: integer
           minimum: 1
@@ -2331,20 +2613,31 @@ components:
         rationale:
           type: string
         resolvedBy:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         resolvedAt:
           type: string
           format: date-time
     Dispute:
       type: object
-      required: [id, sessionId, openedBy, type, reason, status, priorSessionStatus, createdAt, updatedAt]
+      required:
+        [
+          id,
+          sessionId,
+          openedBy,
+          type,
+          reason,
+          status,
+          priorSessionStatus,
+          createdAt,
+          updatedAt,
+        ]
       properties:
         id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         sessionId:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         openedBy:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         type:
           type: string
           enum: [NO_SHOW_TUTOR, CONTEST_HELD, CONTEST_NO_SHOW_LEARNER]
@@ -2355,12 +2648,21 @@ components:
           enum: [OPEN, RESOLVED]
         priorSessionStatus:
           type: string
-          enum: [UPCOMING, CANCELLED, HELD, NO_SHOW_LEARNER, NO_SHOW_TUTOR, DISPUTED, RESOLVED_NO_FAULT]
+          enum:
+            [
+              UPCOMING,
+              CANCELLED,
+              HELD,
+              NO_SHOW_LEARNER,
+              NO_SHOW_TUTOR,
+              DISPUTED,
+              RESOLVED_NO_FAULT,
+            ]
         priorCompletedAt:
           type: string
           format: date-time
         resolution:
-          $ref: '#/components/schemas/DisputeResolution'
+          $ref: "#/components/schemas/DisputeResolution"
         createdAt:
           type: string
           format: date-time
@@ -2374,7 +2676,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/Dispute'
+            $ref: "#/components/schemas/Dispute"
         page:
           type: integer
           minimum: 1
@@ -2387,12 +2689,12 @@ components:
           minimum: 0
     AdminDisputeDetail:
       allOf:
-        - $ref: '#/components/schemas/Dispute'
+        - $ref: "#/components/schemas/Dispute"
         - type: object
           required: [session, context]
           properties:
             session:
-              $ref: '#/components/schemas/Session'
+              $ref: "#/components/schemas/Session"
             context:
               type: object
               required: [learner, tutor, subject]
@@ -2402,7 +2704,7 @@ components:
                   nullable: true
                   properties:
                     id:
-                      $ref: '#/components/schemas/ObjectId'
+                      $ref: "#/components/schemas/ObjectId"
                     fullName:
                       type: string
                       nullable: true
@@ -2413,11 +2715,11 @@ components:
                   nullable: true
                   properties:
                     profileId:
-                      $ref: '#/components/schemas/ObjectId'
+                      $ref: "#/components/schemas/ObjectId"
                     displayName:
                       type: string
                     userId:
-                      $ref: '#/components/schemas/ObjectId'
+                      $ref: "#/components/schemas/ObjectId"
                     fullName:
                       type: string
                       nullable: true
@@ -2428,7 +2730,7 @@ components:
                   nullable: true
                   properties:
                     id:
-                      $ref: '#/components/schemas/ObjectId'
+                      $ref: "#/components/schemas/ObjectId"
                     name:
                       type: string
                     code:
@@ -2439,7 +2741,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorEnvelope'
+            $ref: "#/components/schemas/ErrorEnvelope"
           example:
             error:
               code: MALFORMED_REQUEST
@@ -2451,7 +2753,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorEnvelope'
+            $ref: "#/components/schemas/ErrorEnvelope"
           example:
             error:
               code: UNAUTHENTICATED
@@ -2463,7 +2765,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorEnvelope'
+            $ref: "#/components/schemas/ErrorEnvelope"
           example:
             error:
               code: FORBIDDEN
@@ -2475,7 +2777,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorEnvelope'
+            $ref: "#/components/schemas/ErrorEnvelope"
           example:
             error:
               code: NOT_FOUND
@@ -2487,7 +2789,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorEnvelope'
+            $ref: "#/components/schemas/ErrorEnvelope"
           example:
             error:
               code: CONFLICT
@@ -2499,7 +2801,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorEnvelope'
+            $ref: "#/components/schemas/ErrorEnvelope"
           example:
             error:
               code: VALIDATION_ERROR
@@ -2513,7 +2815,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorEnvelope'
+            $ref: "#/components/schemas/ErrorEnvelope"
           example:
             error:
               code: PAYLOAD_TOO_LARGE
@@ -2525,7 +2827,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorEnvelope'
+            $ref: "#/components/schemas/ErrorEnvelope"
           example:
             error:
               code: RATE_LIMITED

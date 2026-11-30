@@ -6,6 +6,7 @@ import '../../sessions/data/api_interactions_repository.dart';
 import '../../sessions/domain/interaction_models.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../shared/widgets/profile_avatar.dart';
 import '../../../shared/widgets/app_states.dart';
 import '../domain/tutor.dart';
 import 'tutor_search_cubit.dart';
@@ -256,6 +257,12 @@ class TutorProfileContent extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             children: [
+              ProfileAvatar(
+                name: tutor.displayName,
+                imageUrl: tutor.avatarUrl,
+                radius: 40,
+              ),
+              const SizedBox(height: AppSpacing.md),
               Text(
                 tutor.displayName,
                 style: Theme.of(context).textTheme.headlineSmall,

@@ -1,6 +1,6 @@
-import mongoose, { Schema, Types, type Model } from 'mongoose';
+import mongoose, { Schema, Types, type Model } from "mongoose";
 
-export type UserRole = 'USER' | 'ADMIN';
+export type UserRole = "USER" | "ADMIN";
 
 export interface UserFields {
   fullName?: string | null;
@@ -8,6 +8,8 @@ export interface UserFields {
   passwordHash: string;
   role: UserRole;
   universityId?: Types.ObjectId | null;
+  avatarPublicId?: string | null;
+  avatarVersion?: number | null;
 }
 
 const userSchema = new Schema<UserFields>(
@@ -31,18 +33,20 @@ const userSchema = new Schema<UserFields>(
     },
     role: {
       type: String,
-      enum: ['USER', 'ADMIN'],
-      default: 'USER',
+      enum: ["USER", "ADMIN"],
+      default: "USER",
       required: true,
     },
     universityId: {
       type: Schema.Types.ObjectId,
-      ref: 'University',
+      ref: "University",
       default: null,
     },
+    avatarPublicId: { type: String, default: null, select: false },
+    avatarVersion: { type: Number, default: null, select: false },
   },
   {
-    collection: 'users',
+    collection: "users",
     timestamps: true,
     versionKey: false,
   },
@@ -52,4 +56,5 @@ userSchema.index({ email: 1 }, { unique: true });
 
 const existingModel = mongoose.models.User as Model<UserFields> | undefined;
 
-export const User = existingModel ?? mongoose.model<UserFields>('User', userSchema);
+export const User =
+  existingModel ?? mongoose.model<UserFields>("User", userSchema);

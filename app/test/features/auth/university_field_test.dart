@@ -24,6 +24,27 @@ class _UniversityRepository implements AuthRepository {
   Future<StudyUser> currentUser() => throw UnimplementedError();
 
   @override
+  Future<StudyUser> updateFullName({required String fullName}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<StudyUser> uploadAvatar({
+    required List<int> bytes,
+    required String filename,
+    required String mimeType,
+    void Function(int sent, int total)? onSendProgress,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<StudyUser> removeAvatar() => throw UnimplementedError();
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) => throw UnimplementedError();
+
+  @override
   Future<StudyUser> login({required String email, required String password}) =>
       throw UnimplementedError();
 

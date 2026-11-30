@@ -49,6 +49,138 @@ class AuthCubit extends Cubit<AuthState> {
     'Ton compte StudyBuddy est créé.',
   );
 
+  Future<void> updateFullName({required String fullName}) async {
+    final user = state.user;
+    if (user == null) return;
+    emit(AuthState(status: AuthStatus.updatingAccount, user: user));
+    try {
+      final updated = await _repository.updateFullName(
+        fullName: fullName.trim(),
+      );
+      emit(
+        AuthState(
+          status: AuthStatus.authenticated,
+          user: updated,
+          successMessage: 'Nom mis à jour.',
+        ),
+      );
+    } catch (error) {
+      emit(
+        AuthState(
+          status: AuthStatus.authenticated,
+          user: user,
+          accountFailure: _failure(error),
+        ),
+      );
+    }
+  }
+
+  Future<void> uploadAvatar({
+    required List<int> bytes,
+    required String filename,
+    required String mimeType,
+  }) async {
+    final user = state.user;
+    if (user == null || state.isBusy) return;
+    emit(AuthState(status: AuthStatus.uploadingAvatar, user: user));
+    try {
+      final updated = await _repository.uploadAvatar(
+        bytes: bytes,
+        filename: filename,
+        mimeType: mimeType,
+        onSendProgress: (sent, total) {
+          if (isClosed || state.status != AuthStatus.uploadingAvatar) return;
+          emit(
+            AuthState(
+              status: AuthStatus.uploadingAvatar,
+              user: user,
+              avatarUploadProgress: total > 0
+                  ? (sent / total).clamp(0, 1).toDouble()
+                  : null,
+            ),
+          );
+        },
+      );
+      emit(
+        AuthState(
+          status: AuthStatus.authenticated,
+          user: updated,
+          successMessage: 'Photo de profil mise à jour.',
+        ),
+      );
+    } catch (error) {
+      emit(
+        AuthState(
+          status: AuthStatus.authenticated,
+          user: user,
+          avatarFailure: _failure(error),
+        ),
+      );
+    }
+  }
+
+  Future<void> removeAvatar() async {
+    final user = state.user;
+    if (user == null || state.isBusy) return;
+    emit(AuthState(status: AuthStatus.removingAvatar, user: user));
+    try {
+      final updated = await _repository.removeAvatar();
+      emit(
+        AuthState(
+          status: AuthStatus.authenticated,
+          user: updated,
+          successMessage: 'Photo de profil supprimée.',
+        ),
+      );
+    } catch (error) {
+      emit(
+        AuthState(
+          status: AuthStatus.authenticated,
+          user: user,
+          avatarFailure: _failure(error),
+        ),
+      );
+    }
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final user = state.user;
+    if (user == null) return;
+    emit(AuthState(status: AuthStatus.changingPassword, user: user));
+    try {
+      await _repository.changePassword(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+      emit(
+        const AuthState(
+          status: AuthStatus.unauthenticated,
+          successMessage: 'Mot de passe modifié. Connecte-toi à nouveau.',
+        ),
+      );
+    } catch (error) {
+      emit(
+        AuthState(
+          status: AuthStatus.authenticated,
+          user: user,
+          passwordFailure: _failure(error),
+        ),
+      );
+    }
+  }
+
+  AppFailure _failure(Object error) => switch (error) {
+    AppFailure failure => failure,
+    DioException dioError => mapDioFailure(dioError),
+    _ => const AppFailure(
+      kind: FailureKind.unknown,
+      message: 'Une erreur est survenue. Réessaie.',
+    ),
+  };
+
   Future<void> _authenticate(
     Future<StudyUser> Function() action,
     String success,

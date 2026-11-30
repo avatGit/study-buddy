@@ -64,12 +64,19 @@ AppFailure mapDioFailure(DioException exception) {
       code == 'CONFLICT' && (serverMessage?.contains('email') ?? false)
           ? 'Un compte existe déjà avec cette adresse e-mail.'
           : 'Cette action est en conflit avec ton compte.',
-    FailureKind.validation => 'Vérifie les champs indiqués.',
+    FailureKind.validation =>
+      fields.containsKey('avatar')
+          ? 'Choisis une image JPEG, PNG ou WebP de 5 Mo maximum.'
+          : 'Vérifie les champs indiqués.',
     FailureKind.rateLimited => 'Trop de tentatives. Réessaie un peu plus tard.',
     FailureKind.payloadTooLarge =>
       'Les données envoyées sont trop volumineuses.',
     FailureKind.server =>
-      'Le service rencontre un problème. Réessaie plus tard.',
+      code == 'AVATAR_PROVIDER_ERROR'
+          ? 'Le service photo est temporairement indisponible. Réessaie.'
+          : code == 'SERVICE_UNAVAILABLE'
+          ? 'L’envoi de photo est indisponible pour le moment. Réessaie plus tard.'
+          : 'Le service rencontre un problème. Réessaie plus tard.',
     _ => serverMessage ?? 'Une erreur est survenue. Réessaie.',
   };
   if (kind == FailureKind.conflict &&
@@ -98,6 +105,11 @@ String _fieldMessage(String path, String serverMessage) => switch (path) {
         ? 'L’adresse e-mail ne peut pas dépasser 254 caractères.'
         : 'Saisis une adresse e-mail valide.',
   'password' =>
+    serverMessage.contains('128')
+        ? 'Le mot de passe ne peut pas dépasser 128 caractères.'
+        : 'Le mot de passe doit contenir entre 8 et 128 caractères.',
+  'currentPassword' => 'Le mot de passe actuel est incorrect.',
+  'newPassword' =>
     serverMessage.contains('128')
         ? 'Le mot de passe ne peut pas dépasser 128 caractères.'
         : 'Le mot de passe doit contenir entre 8 et 128 caractères.',

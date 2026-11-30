@@ -7,11 +7,17 @@ import 'package:studybuddy_app/features/auth/presentation/auth_cubit.dart';
 import 'package:studybuddy_app/features/auth/presentation/auth_state.dart';
 
 class _Repository implements AuthRepository {
-  _Repository({this.loginResult, this.loginFailure, this.logoutFailure});
+  _Repository({
+    this.loginResult,
+    this.loginFailure,
+    this.logoutFailure,
+    this.passwordFailure,
+  });
 
   final StudyUser? loginResult;
   final AppFailure? loginFailure;
   final Object? logoutFailure;
+  final AppFailure? passwordFailure;
 
   @override
   Future<StudyUser> login({
@@ -27,6 +33,35 @@ class _Repository implements AuthRepository {
 
   @override
   Future<StudyUser> currentUser() async => loginResult!;
+
+  @override
+  Future<StudyUser> updateFullName({required String fullName}) async =>
+      StudyUser(
+        id: loginResult!.id,
+        fullName: fullName,
+        email: loginResult!.email,
+        role: loginResult!.role,
+        universityId: loginResult!.universityId,
+      );
+
+  @override
+  Future<StudyUser> uploadAvatar({
+    required List<int> bytes,
+    required String filename,
+    required String mimeType,
+    void Function(int sent, int total)? onSendProgress,
+  }) async => loginResult!;
+
+  @override
+  Future<StudyUser> removeAvatar() async => loginResult!;
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (passwordFailure case final failure?) throw failure;
+  }
 
   @override
   Future<StudyUser> register({
@@ -65,6 +100,87 @@ void main() {
             (state) => state.successMessage,
             'success',
             'Connexion réussie.',
+          ),
+    ],
+  );
+
+  blocTest<AuthCubit, AuthState>(
+    'updates the authenticated name without losing the session',
+    build: () => AuthCubit(_Repository(loginResult: user)),
+    seed: () => const AuthState(status: AuthStatus.authenticated, user: user),
+    act: (cubit) => cubit.updateFullName(fullName: ' Updated Name '),
+    expect: () => [
+      isA<AuthState>()
+          .having((state) => state.status, 'status', AuthStatus.updatingAccount)
+          .having((state) => state.user?.id, 'user', user.id),
+      isA<AuthState>()
+          .having((state) => state.status, 'status', AuthStatus.authenticated)
+          .having((state) => state.user?.fullName, 'name', 'Updated Name')
+          .having((state) => state.user?.email, 'email', user.email)
+          .having(
+            (state) => state.successMessage,
+            'success',
+            'Nom mis à jour.',
+          ),
+    ],
+  );
+
+  blocTest<AuthCubit, AuthState>(
+    'clears authenticated state after successful password change',
+    build: () => AuthCubit(_Repository(loginResult: user)),
+    seed: () => const AuthState(status: AuthStatus.authenticated, user: user),
+    act: (cubit) => cubit.changePassword(
+      currentPassword: 'current-password',
+      newPassword: 'new-password-123',
+    ),
+    expect: () => [
+      isA<AuthState>()
+          .having(
+            (state) => state.status,
+            'status',
+            AuthStatus.changingPassword,
+          )
+          .having((state) => state.user?.id, 'user', user.id),
+      isA<AuthState>()
+          .having((state) => state.status, 'status', AuthStatus.unauthenticated)
+          .having((state) => state.user, 'user', isNull)
+          .having(
+            (state) => state.successMessage,
+            'success',
+            'Mot de passe modifié. Connecte-toi à nouveau.',
+          ),
+    ],
+  );
+
+  blocTest<AuthCubit, AuthState>(
+    'preserves the authenticated state when password change fails',
+    build: () => AuthCubit(
+      _Repository(
+        loginResult: user,
+        passwordFailure: const AppFailure(
+          kind: FailureKind.validation,
+          message: 'Vérifie le mot de passe actuel.',
+        ),
+      ),
+    ),
+    seed: () => const AuthState(status: AuthStatus.authenticated, user: user),
+    act: (cubit) => cubit.changePassword(
+      currentPassword: 'wrong-password',
+      newPassword: 'new-password-123',
+    ),
+    expect: () => [
+      isA<AuthState>().having(
+        (state) => state.status,
+        'status',
+        AuthStatus.changingPassword,
+      ),
+      isA<AuthState>()
+          .having((state) => state.status, 'status', AuthStatus.authenticated)
+          .having((state) => state.user?.id, 'user', user.id)
+          .having(
+            (state) => state.passwordFailure?.message,
+            'failure',
+            'Vérifie le mot de passe actuel.',
           ),
     ],
   );

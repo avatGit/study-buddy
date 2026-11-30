@@ -89,6 +89,7 @@ void main() {
     expect(find.text('Maya Lin'), findsOneWidget);
     expect(find.text('À propos'), findsOneWidget);
     expect(find.text('Algèbre linéaire'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Jeudi'), 180);
     expect(find.text('Jeudi'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.widgetWithText(FilledButton, 'Demander une séance'),
