@@ -588,7 +588,7 @@ describe('tutor profile API', () => {
     expect(await isTutorEligibleForRequests(owner.userId)).toBe(false);
   });
 
-  it('returns only public fields for active in-scope profiles and hides draft/suspended/out-of-scope profiles', async () => {
+  it('returns public fields for active profiles across universities and hides unpublished profiles', async () => {
     const universityA = await University.create({ name: 'University A' });
     const universityB = await University.create({ name: 'University B' });
     const owner = await createAccount();
@@ -649,7 +649,7 @@ describe('tutor profile API', () => {
       const result = await request(requestApp)
         .get(`/api/tutors/${scopedProfileId}`)
         .set('Authorization', `Bearer ${viewer.token}`);
-    expect(result.status).toBe(404);
+    expect(result.status).toBe(200);
     }
 
       const sameScopeProfile = await request(requestApp)
@@ -698,7 +698,7 @@ describe('tutor profile API', () => {
     const outOfScopeRead = await request(requestApp)
       .get(`/api/tutors/${scopedProfileId}`)
       .set('Authorization', `Bearer ${otherScopeViewer.token}`);
-    expect(outOfScopeRead.status).toBe(404);
+    expect(outOfScopeRead.status).toBe(200);
 
     await TutorProfile.updateOne({ _id: scopedProfileId }, { $set: { status: 'SUSPENDED' } });
     const suspendedRead = await request(requestApp)
@@ -758,7 +758,7 @@ describe('tutor profile API', () => {
     expect(response.body.error.code).toBe('FORBIDDEN');
   });
 
-  it('lists active subjects in the caller’s scope with validated pagination', async () => {
+  it('lists scoped subjects by default and all active subjects when requested', async () => {
     const universityA = await University.create({ name: 'University A' });
     const universityB = await University.create({ name: 'University B' });
     const universityC = await University.create({ name: 'University C' });
@@ -805,6 +805,15 @@ describe('tutor profile API', () => {
     expect(
       scoped.body.items.slice(1).map((item: { id: string }) => item.id),
     ).toEqual(scoped.body.items.slice(1).map((item: { id: string }) => item.id).sort());
+
+    const allSubjects = await request(requestApp)
+      .get('/api/subjects?scope=all')
+      .set('Authorization', `Bearer ${viewer.token}`);
+    expect(allSubjects.status).toBe(200);
+    expect(allSubjects.body.total).toBe(4);
+    expect(allSubjects.body.items.map((item: { name: string }) => item.name)).toContain(
+      'Chemistry',
+    );
 
     const firstPage = await request(requestApp)
       .get('/api/subjects?page=1&limit=1')
@@ -854,7 +863,7 @@ describe('tutor profile API', () => {
     }
   });
 
-  it('searches public active tutors with scope, filters, ratings, pagination and allowlisted sorts', async () => {
+  it('searches all public active tutors with filters, ratings, pagination and allowlisted sorts', async () => {
     const universityA = await University.create({ name: 'University A' });
     const universityB = await University.create({ name: 'University B' });
     const viewer = await createAccount();
@@ -894,7 +903,7 @@ describe('tutor profile API', () => {
     });
     const outsideTutor = await createAccount();
     await setUserUniversity(outsideTutor.userId, universityB._id);
-    await createActiveTutor(outsideTutor.token, {
+    const outsideTutorId = await createActiveTutor(outsideTutor.token, {
       displayName: 'Outside Tutor',
       subjectIds: [subjectB],
     });
@@ -942,10 +951,10 @@ describe('tutor profile API', () => {
       .get('/api/tutors')
       .set('Authorization', `Bearer ${viewer.token}`);
     expect(result.status).toBe(200);
-    expect(result.body).toMatchObject({ page: 1, limit: 20, total: 4 });
+    expect(result.body).toMatchObject({ page: 1, limit: 20, total: 5 });
     expect(result.body.items.map((item: { id: string }) => item.id)).toEqual([
       universityTutorId,
-      ...[tuesdayTutorId, globalTutorId, ownTutorId].sort(),
+      ...[tuesdayTutorId, globalTutorId, ownTutorId, outsideTutorId].sort(),
     ]);
     expect(result.body.items.map((item: { id: string }) => item.id)).toContain(ownTutorId);
     const card = result.body.items[0];
@@ -988,7 +997,7 @@ describe('tutor profile API', () => {
     const noReviewsMinimumZero = await request(requestApp)
       .get('/api/tutors?minRating=0')
       .set('Authorization', `Bearer ${viewer.token}`);
-    expect(noReviewsMinimumZero.body.total).toBe(4);
+    expect(noReviewsMinimumZero.body.total).toBe(5);
     expect(
       noReviewsMinimumZero.body.items.find((item: { id: string }) => item.id === globalTutorId),
     ).toMatchObject({ averageRating: 0, reviewCount: 0 });
@@ -1027,13 +1036,20 @@ describe('tutor profile API', () => {
         .get(`/api/tutors?subjectId=${unavailableSubjectId}`)
         .set('Authorization', `Bearer ${viewer.token}`);
       expect(unavailable.status).toBe(200);
-      expect(unavailable.body).toMatchObject({ items: [], total: 0 });
+      expect(unavailable.body).toMatchObject(
+        unavailableSubjectId === subjectB.toString()
+          ? { total: 1, items: [expect.objectContaining({ id: expect.any(String) })] }
+          : { items: [], total: 0 },
+      );
+      if (unavailableSubjectId === subjectB.toString()) {
+        expect(unavailable.body.items[0].displayName).toBe('Outside Tutor');
+      }
     }
     const noUniversityViewer = await createAccount();
     const globalOnly = await request(requestApp)
       .get('/api/tutors')
       .set('Authorization', `Bearer ${noUniversityViewer.token}`);
-    expect(globalOnly.body.items.map((item: { id: string }) => item.id)).toEqual([globalTutorId]);
+    expect(globalOnly.body.total).toBe(5);
 
     const nameSorted = await request(requestApp)
       .get('/api/tutors?sort=name_asc')
@@ -1041,6 +1057,7 @@ describe('tutor profile API', () => {
     expect(nameSorted.body.items.map((item: { id: string }) => item.id)).toEqual([
       universityTutorId,
       globalTutorId,
+      outsideTutorId,
       ownTutorId,
       tuesdayTutorId,
     ]);
@@ -1048,7 +1065,7 @@ describe('tutor profile API', () => {
       .get('/api/tutors?sort=newest')
       .set('Authorization', `Bearer ${viewer.token}`);
     const expectedNewest = await TutorProfile.find({
-      _id: { $in: [globalTutorId, universityTutorId, tuesdayTutorId, ownTutorId] },
+      _id: { $in: [globalTutorId, universityTutorId, tuesdayTutorId, ownTutorId, outsideTutorId] },
     })
       .sort({ createdAt: -1, _id: -1 })
       .select('_id')
@@ -1063,7 +1080,7 @@ describe('tutor profile API', () => {
     const nextPage = await request(requestApp)
       .get('/api/tutors?page=2&limit=2')
       .set('Authorization', `Bearer ${viewer.token}`);
-    expect(firstPage.body).toMatchObject({ page: 1, limit: 2, total: 4 });
+    expect(firstPage.body).toMatchObject({ page: 1, limit: 2, total: 5 });
     expect(firstPage.body.items).toHaveLength(2);
     expect(nextPage.body.items).toHaveLength(2);
     expect(

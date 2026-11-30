@@ -7,7 +7,7 @@ import { resolveParticipantSession } from '../sessions/session.service.js';
 import { Session } from '../session-requests/models/session.js';
 import { isSessionEligibleForReview } from '../session-requests/models/session.js';
 import { TutorProfile } from '../tutors/models/tutor-profile.js';
-import { findPublicTutorProfileInScope } from '../tutors/tutor.service.js';
+import { findPublishedTutorProfile } from '../tutors/tutor.service.js';
 import { Review } from './models/review.js';
 import type { CreateReviewInput, ListTutorReviewsQuery } from './review.schemas.js';
 
@@ -159,7 +159,7 @@ export async function listTutorReviews(
   tutorProfileId: string,
   query: ListTutorReviewsQuery,
 ): Promise<Record<string, unknown>> {
-  const { profile } = await findPublicTutorProfileInScope(claims, tutorProfileId);
+  const { profile } = await findPublishedTutorProfile(claims, tutorProfileId);
   const filter = { tutorProfileId: profile._id, isHidden: false };
   const [reviews, total] = await Promise.all([
     Review.find(filter)

@@ -12,10 +12,14 @@ export async function listSubjects(
   const user = await User.findById(claims.sub).select('universityId').lean();
   if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Authentication is required.');
 
-  const universityIds = user.universityId ? [null, user.universityId] : [null];
+  const universityIds = query.scope === 'all'
+    ? undefined
+    : user.universityId
+      ? [null, user.universityId]
+      : [null];
   const filter = {
     isActive: true,
-    universityId: { $in: universityIds },
+    ...(universityIds ? { universityId: { $in: universityIds } } : {}),
   };
   const [total, subjects] = await Promise.all([
     Subject.countDocuments(filter),

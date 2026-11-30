@@ -35,9 +35,8 @@ export async function searchTutors(
   claims: AuthClaims,
   query: TutorSearchQuery,
 ): Promise<Record<string, unknown>> {
-  const viewer = await User.findById(claims.sub).select('universityId').lean();
+  const viewer = await User.findById(claims.sub).select('_id').lean();
   if (!viewer) throw new ApiError(401, 'UNAUTHENTICATED', 'Authentication is required.');
-  const universityIds = viewer.universityId ? [null, viewer.universityId] : [null];
 
   const subjectId = query.subjectId ? new Types.ObjectId(query.subjectId) : undefined;
   if (
@@ -45,7 +44,6 @@ export async function searchTutors(
     !(await Subject.exists({
       _id: subjectId,
       isActive: true,
-      universityId: { $in: universityIds },
     }))
   ) {
     return paginatedList([], query, 0);
@@ -72,7 +70,6 @@ export async function searchTutors(
       },
     },
     { $unwind: '$owner' },
-    { $match: { 'owner.universityId': { $in: universityIds } } },
   ];
 
   if (query.dayOfWeek !== undefined) {
@@ -118,9 +115,7 @@ export async function searchTutors(
         {
           $project: {
             _id: 1,
-          isOwnProfile: {
-            $eq: ['$userId', new Types.ObjectId(claims.sub)],
-          },
+            isOwnProfile: { $eq: ['$userId', new Types.ObjectId(claims.sub)] },
             displayName: 1,
             bio: 1,
             studyLevel: 1,
@@ -142,7 +137,6 @@ export async function searchTutors(
     ? await Subject.find({
         _id: { $in: subjectIds },
         isActive: true,
-        universityId: { $in: universityIds },
       })
         .select('name normalizedName code universityId')
         .sort({ normalizedName: 1, _id: 1 })

@@ -63,6 +63,22 @@ void main() {
       client.close();
     },
   );
+
+  test('loads subjects from all university scopes for tutor discovery', () async {
+    final adapter = _TutorAdapter();
+    final client = ApiClient(
+      tokens: SessionTokens(_MemoryTokenStore()),
+      baseUrl: 'https://studybuddy.test',
+      adapter: adapter,
+    );
+    final repository = ApiTutorSearchRepository(client: client);
+
+    final subjects = await repository.subjects();
+
+    expect(adapter.subjectQuery, {'page': 1, 'limit': 100, 'scope': 'all'});
+    expect(subjects.single.name, 'Physique');
+    client.close();
+  });
 }
 
 class _MemoryTokenStore implements TokenStore {
@@ -78,6 +94,7 @@ class _MemoryTokenStore implements TokenStore {
 
 class _TutorAdapter implements HttpClientAdapter {
   Map<String, dynamic>? searchQuery;
+  Map<String, dynamic>? subjectQuery;
 
   @override
   Future<ResponseBody> fetch(
@@ -89,6 +106,17 @@ class _TutorAdapter implements HttpClientAdapter {
       return _json({
         'items': [
           {'id': 'university-1', 'name': 'Université de test'},
+        ],
+        'page': 1,
+        'limit': 100,
+        'total': 1,
+      });
+    }
+    if (options.path == '/api/subjects') {
+      subjectQuery = Map.from(options.queryParameters);
+      return _json({
+        'items': [
+          {'id': 'subject-1', 'name': 'Physique'},
         ],
         'page': 1,
         'limit': 100,

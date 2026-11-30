@@ -12,8 +12,9 @@ This file records decisions confirmed by the team for StudyBuddy V1. Proposals t
 ## Universities and visibility
 
 - University affiliation is optional and self-declared in V1. No proof is requested, and the application must not claim that affiliation is verified.
-- University-scoped records are shown within the applicable university scope; records without a university are global, according to the API contract.
-- Tutor search returns all ACTIVE tutor profiles in the caller's university/global scope, including the current user's own profile and marks that card for profile-management navigation.
+- Tutor profile subjects remain validated against the tutor's university/global catalogue scope.
+- Tutor search shows every ACTIVE published tutor across universities, including the current user's own profile and marks that card for profile-management navigation. Tutors can also act as learners and request sessions from other active tutors.
+- DRAFT and SUSPENDED tutor profiles remain private and cannot receive new session requests.
 
 ## Tutor profiles and availability
 

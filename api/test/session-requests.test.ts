@@ -350,7 +350,7 @@ describe('session-request lifecycle API', () => {
     expect(draftRequest.status).toBe(404);
   });
 
-  it('returns 404 when targeting a tutor profile outside the learner university scope', async () => {
+  it('allows learners to request tutors across university scopes', async () => {
     const univA = await University.create({ name: 'University A' });
     const univB = await University.create({ name: 'University B' });
     const learner = await createAccount('Learner');
@@ -362,8 +362,13 @@ describe('session-request lifecycle API', () => {
     const tutorProfileId = await setupTutor(tutorAcc.token, subjectId);
     const iv = validInterval();
 
-    const outOfScope = await createValidRequest(learner.token, tutorProfileId, subjectId, iv);
-    expect(outOfScope.status).toBe(404);
+    const crossUniversityRequest = await createValidRequest(
+      learner.token,
+      tutorProfileId,
+      subjectId,
+      iv,
+    );
+    expect(crossUniversityRequest.status).toBe(201);
   });
 
   it('rejects requests when the interval is outside the tutor\'s availability', async () => {

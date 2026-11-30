@@ -10,12 +10,14 @@ export const subjectListQuerySchema = z
   .object({
     page: positiveIntegerQuery.optional(),
     limit: positiveIntegerQuery.pipe(z.number().max(100)).optional(),
+    scope: z.enum(['university', 'all']).optional(),
   })
   .strict()
   .superRefine(validatePageOffset)
-  .transform(({ page, limit }) => ({
+  .transform(({ page, limit, scope }) => ({
     page: page ?? 1,
     limit: limit ?? 20,
+    scope: scope ?? 'university',
   }));
 
 export type SubjectListQuery = z.infer<typeof subjectListQuerySchema>;

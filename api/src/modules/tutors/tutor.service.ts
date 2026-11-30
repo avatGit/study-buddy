@@ -279,7 +279,7 @@ export async function getPublicTutorProfile(
   viewerClaims: AuthClaims,
   profileId: string,
 ): Promise<Record<string, unknown>> {
-  const { profile, viewerUniversityId, ownerUniversityId } = await findPublicTutorProfileInScope(
+  const { profile, ownerUniversityId } = await findPublishedTutorProfile(
     viewerClaims,
     profileId,
   );
@@ -288,7 +288,6 @@ export async function getPublicTutorProfile(
     Subject.find({
       _id: { $in: profile.subjectIds },
       isActive: true,
-      universityId: { $in: scopedUniversityIds(viewerUniversityId) },
     })
       .select('name code')
       .sort({ normalizedName: 1 })
@@ -315,22 +314,21 @@ export async function getPublicTutorProfile(
   };
 }
 
-export async function findPublicTutorProfileInScope(
-  viewerClaims: AuthClaims,
+export async function findPublishedTutorProfile(
+  claims: AuthClaims,
   profileId: string,
 ) {
-  const viewer = await findUser(viewerClaims.sub);
+  await findUser(claims.sub);
   const profile = await TutorProfile.findOne({ _id: profileId, status: 'ACTIVE' }).lean();
   if (!profile) throw publicProfileNotFound();
 
   const owner = await User.findById(profile.userId).select('universityId').lean();
-  if (!owner || !isInUniversityScope(owner.universityId, viewer.universityId)) {
+  if (!owner) {
     throw publicProfileNotFound();
   }
 
   return {
     profile,
-    viewerUniversityId: viewer.universityId,
     ownerUniversityId: owner.universityId,
   };
 }
@@ -415,13 +413,6 @@ async function areSubjectsInScope(
 
 function scopedUniversityIds(universityId: Types.ObjectId | null | undefined): (Types.ObjectId | null)[] {
   return universityId ? [null, universityId] : [null];
-}
-
-function isInUniversityScope(
-  ownerUniversityId: Types.ObjectId | null | undefined,
-  viewerUniversityId: Types.ObjectId | null | undefined,
-): boolean {
-  return !ownerUniversityId || Boolean(viewerUniversityId?.equals(ownerUniversityId));
 }
 
 async function findUser(userId: string, session?: mongoose.ClientSession) {

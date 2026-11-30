@@ -227,17 +227,26 @@ paths:
     get:
       tags: [Subjects]
       operationId: listSubjects
-      summary: List active subjects available in the caller's scope
+      summary: List active subjects available for discovery or profile setup
       description: |
-        Returns active global subjects and, when the caller has a universityId,
-        active subjects for that university.         Results sort by normalized name ascending and then stable subject ID
-        ascending. Items expose only id, name, optional code, and
+        By default, returns active global subjects and, when the caller has a universityId,
+        active subjects for that university. scope=all returns active subjects across
+        universities for tutor discovery. Results sort by normalized name ascending and
+        then stable subject ID ascending. Items expose only id, name, optional code, and
         scope-safe universityId.
       security:
         - BearerAuth: []
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Limit'
+        - name: scope
+          in: query
+          description: Use all to list active subjects across universities for tutor discovery.
+          required: false
+          schema:
+            type: string
+            enum: [university, all]
+            default: university
       responses:
         '200':
           description: Paginated subject catalogue.
@@ -273,10 +282,10 @@ paths:
       operationId: searchTutors
       summary: Search active tutors
       description: |
-        Returns ACTIVE profiles in the caller's global/university scope and excludes
-        the caller's own profile. Cards contain only public profile fields and active
-        in-scope subjects; availability and exceptions are not included. A valid but
-        unavailable, inactive, or out-of-scope subjectId produces an empty list.
+        Returns all ACTIVE profiles across universities, including the caller's own
+        profile. Cards contain only public profile fields and each profile's active
+        subjects; availability and exceptions are not included. A valid but inactive
+        subjectId produces an empty list.
         dayOfWeek filters recurring weekly availability only; it is not a date filter
         and date-specific exceptions are not evaluated. Profiles without visible reviews have
         averageRating 0 and reviewCount 0, so minRating 0 includes them and a positive
@@ -287,7 +296,7 @@ paths:
       parameters:
         - name: subjectId
           in: query
-          description: Active subject in the caller's scope; unavailable/out-of-scope IDs return an empty result.
+          description: Active subject; inactive or unavailable IDs return an empty result.
           required: false
           schema:
             $ref: '#/components/schemas/ObjectId'
@@ -360,10 +369,10 @@ paths:
     get:
       tags: [Tutors]
       operationId: getPublicTutorProfile
-      summary: Get an active, in-scope tutor profile
+      summary: Get an active tutor profile
       description: |
-        Requires authentication. DRAFT, SUSPENDED, missing, and out-of-scope profiles
-        all return 404. The response omits private user data, ratings, moderation
+        Requires authentication. DRAFT, SUSPENDED, and missing profiles return 404.
+        Active tutor profiles are visible across universities. The response omits private user data, ratings, moderation
         fields, and exception records.
       security:
         - BearerAuth: []
@@ -391,7 +400,7 @@ paths:
     get:
       tags: [Reviews]
       operationId: listTutorReviews
-      summary: List visible reviews for an active, in-scope tutor
+      summary: List visible reviews for an active tutor
       description: |
         Requires authentication. Returns non-hidden reviews only, newest first with
         a stable ID tie-breaker. Review items are anonymous and expose only id,
@@ -868,6 +877,7 @@ paths:
       tags: [SessionRequests]
       operationId: createSessionRequest
       summary: Create a tutoring session request
+      description: Any authenticated user may request a session with any ACTIVE tutor across universities, except their own profile. The requested subject must belong to the tutor profile.
       security:
         - BearerAuth: []
       requestBody:

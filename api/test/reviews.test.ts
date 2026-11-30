@@ -409,7 +409,7 @@ describe("session reviews and tutor rating aggregates API", () => {
     expect(visible.body.items[0]).not.toHaveProperty("email");
   });
 
-  it("paginates public reviews and applies active tutor university/global scope", async () => {
+  it("paginates public reviews for active tutors across university scopes", async () => {
     const viewer = await createAccount("Viewer");
     const globalTutor = await createTutor("Global Tutor");
     const universityOne = await University.create({
@@ -464,9 +464,8 @@ describe("session reviews and tutor rating aggregates API", () => {
     ]);
 
     expect(
-      (await getTutorReviews(localTutor.profile._id.toString(), viewer.token))
-        .status,
-    ).toBe(404);
+      (await getTutorReviews(localTutor.profile._id.toString(), viewer.token)).status,
+    ).toBe(200);
     await User.updateOne(
       { _id: viewer.userId },
       { $set: { universityId: universityOne._id } },
@@ -476,9 +475,8 @@ describe("session reviews and tutor rating aggregates API", () => {
         .status,
     ).toBe(200);
     expect(
-      (await getTutorReviews(otherTutor.profile._id.toString(), viewer.token))
-        .status,
-    ).toBe(404);
+      (await getTutorReviews(otherTutor.profile._id.toString(), viewer.token)).status,
+    ).toBe(200);
     expect(
       (
         await getTutorReviews(
