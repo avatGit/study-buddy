@@ -90,7 +90,7 @@ void main() {
     router.dispose();
   });
 
-  testWidgets('empty subjects and tutor results show separate empty states', (
+  testWidgets('empty results show a tappable tutor discovery card', (
     tester,
   ) async {
     final router = _router(
@@ -107,15 +107,14 @@ void main() {
       findsOneWidget,
     );
     await tester.scrollUntilVisible(
-      find.text('Aucun tuteur actif pour le moment.'),
+      find.text('Trouve le bon accompagnement'),
       250,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Rechercher des tuteurs'), findsOneWidget);
-    expect(
-      find.widgetWithText(OutlinedButton, 'Bientôt disponible'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Aucun profil de tuteur actif'), findsOneWidget);
+    await tester.tap(find.text('Trouve le bon accompagnement'));
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/search');
     router.dispose();
   });
 }
@@ -155,7 +154,10 @@ GoRouter _router({
       path: '/profile',
       builder: (context, state) => const Scaffold(body: Text('Espace tuteur')),
     ),
-    GoRoute(path: '/sessions', builder: (context, state) => const Text('Sessions')),
+    GoRoute(
+      path: '/sessions',
+      builder: (context, state) => const Text('Sessions'),
+    ),
   ],
 );
 

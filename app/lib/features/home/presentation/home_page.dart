@@ -251,33 +251,66 @@ class _LearnerHomeContent extends StatelessWidget {
       .toList(growable: false);
 
   Widget _emptyTutors(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        children: [
-          const Icon(Icons.person_search_outlined, size: 40),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Aucun tuteur actif pour le moment.',
-            style: Theme.of(context).textTheme.titleMedium,
-            textAlign: TextAlign.center,
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: () => context.go('/search'),
+      child: Ink(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Theme.of(context).colorScheme.primaryContainer,
+              Theme.of(context).colorScheme.surfaceContainerHighest,
+            ],
           ),
-          const SizedBox(height: AppSpacing.xs),
-          const Text(
-            'Tu peux consulter les profils visibles dans ton périmètre.',
-            textAlign: TextAlign.center,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Trouve le bon accompagnement',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  Image.asset(
+                    'assets/branding/study-buddy-icon.png',
+                    width: 64,
+                    height: 64,
+                    semanticLabel: 'StudyBuddy',
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              const Text(
+                'Aucun profil de tuteur actif n’est visible dans ton périmètre pour le moment. '
+                'Explore les profils et les matières disponibles.',
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  Text(
+                    'Découvrir les tuteurs',
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Icon(
+                    Icons.arrow_forward,
+                    size: 18,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ],
+              ),
+            ],
           ),
-          const SizedBox(height: AppSpacing.md),
-          FilledButton(
-            onPressed: () => context.go('/search'),
-            child: const Text('Rechercher des tuteurs'),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          const OutlinedButton(
-            onPressed: null,
-            child: Text('Bientôt disponible'),
-          ),
-        ],
+        ),
       ),
     ),
   );
