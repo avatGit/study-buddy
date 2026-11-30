@@ -11,6 +11,9 @@ class TutorDto {
     bio: _string(json, 'bio'),
     universityId: json['universityId'] as String?,
     studyLevel: json['studyLevel'] as String?,
+    customSubjects: (json['customSubjects'] as List? ?? const [])
+        .whereType<String>()
+        .toList(growable: false),
     subjects: _subjects(json['subjects']),
     averageRating: _nullableNumber(json['averageRating']),
     reviewCount: _nullableInteger(json['reviewCount']),

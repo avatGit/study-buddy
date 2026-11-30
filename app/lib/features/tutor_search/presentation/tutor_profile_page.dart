@@ -295,14 +295,18 @@ class TutorProfileContent extends StatelessWidget {
       const SizedBox(height: AppSpacing.lg),
       Text('Matières', style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: AppSpacing.sm),
-      if (tutor.subjects.isEmpty)
+      if (tutor.subjects.isEmpty && tutor.customSubjects.isEmpty)
         const Text('Aucune matière affichée.')
       else
         Wrap(
           spacing: AppSpacing.sm,
-          children: tutor.subjects
-              .map((subject) => Chip(label: Text(subject.name)))
-              .toList(growable: false),
+          runSpacing: AppSpacing.xs,
+          children: [
+            ...tutor.subjects.map((subject) => Chip(label: Text(subject.name))),
+            ...tutor.customSubjects.map(
+              (subject) => Chip(label: Text(subject)),
+            ),
+          ],
         ),
       const SizedBox(height: AppSpacing.lg),
       Text(

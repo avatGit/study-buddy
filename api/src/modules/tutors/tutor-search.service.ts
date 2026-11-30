@@ -13,6 +13,7 @@ type TutorCardSource = {
   bio: string;
   studyLevel?: 'LICENCE' | 'MASTER' | 'DOCTORAT';
   subjectIds: Types.ObjectId[];
+  customSubjects: string[];
   averageRating: number;
   reviewCount: number;
   universityId: Types.ObjectId | null;
@@ -121,6 +122,7 @@ export async function searchTutors(
             bio: 1,
             studyLevel: 1,
             subjectIds: 1,
+            customSubjects: { $ifNull: ['$customSubjects', []] },
             averageRating: 1,
             reviewCount: 1,
             universityId: { $ifNull: ['$owner.universityId', null] },
@@ -152,6 +154,7 @@ export async function searchTutors(
     displayName: profile.displayName,
     bio: profile.bio,
     studyLevel: profile.studyLevel ?? null,
+    customSubjects: profile.customSubjects ?? [],
     universityId: profile.universityId?.toString() ?? null,
     subjects: profile.subjectIds
       .map((id) => subjectsById.get(id.toString()))

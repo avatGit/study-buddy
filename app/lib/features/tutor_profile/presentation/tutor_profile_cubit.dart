@@ -105,9 +105,15 @@ class TutorProfileCubit extends Cubit<TutorEditorState> {
     });
   }
 
-  Future<void> saveSubjects(List<String> ids) => _run(() async {
+  Future<void> saveSubjects(
+    List<String> ids, {
+    List<String> customSubjects = const [],
+  }) => _run(() async {
     await _hideBeforeEditing();
-    final profile = await _repository.saveSubjects(ids);
+    final profile = await _repository.saveSubjects(
+      ids,
+      customSubjects: customSubjects,
+    );
     emit(state.copy(profile: profile, success: 'Matières enregistrées.'));
   });
   Future<void> addAvailability({

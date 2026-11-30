@@ -3,7 +3,7 @@ import { ApiError } from '../../common/api-error.js';
 import type { AuthClaims } from '../auth/auth.types.js';
 import { User } from '../auth/models/user.js';
 import { RecurringAvailability } from '../availability/models/recurring-availability.js';
-import { Subject } from '../subjects/models/subject.js';
+import { Subject, normalizeSubjectNameValue } from '../subjects/models/subject.js';
 import { University } from '../universities/models/university.js';
 import type {
   AvailabilityInput,
@@ -83,6 +83,7 @@ export async function saveOwnProfile(
               bio: input.bio,
               ...(input.studyLevel ? { studyLevel: input.studyLevel } : {}),
               subjectIds: [],
+              customSubjects: [],
               status: 'DRAFT',
             },
           ],
@@ -120,7 +121,23 @@ export async function replaceOwnSubjects(
         throw validationError('subjectIds', 'Each subject must be active and within your university scope.');
       }
 
+      const customSubjects = input.customSubjects?.map((name) => name.trim().replace(/\s+/g, ' '))
+        ?? profile.customSubjects
+        ?? [];
+      if (subjectIds.length + customSubjects.length > 5) {
+        throw validationError('customSubjects', 'A tutor can select at most five subjects in total.');
+      }
+      const selectedSubjects = await Subject.find({ _id: { $in: subjectIds } })
+        .select('normalizedName')
+        .session(session)
+        .lean();
+      const catalogNames = new Set(selectedSubjects.map((subject) => subject.normalizedName));
+      if (customSubjects.some((name) => catalogNames.has(normalizeSubjectNameValue(name)))) {
+        throw validationError('customSubjects', 'Use the catalog entry instead of duplicating a catalog subject.');
+      }
+
       profile.subjectIds = subjectIds;
+      profile.customSubjects = customSubjects;
       await profile.save({ session });
       response = ownProfileResponse(profile, user.universityId);
     });
@@ -288,6 +305,7 @@ export async function getPublicTutorProfile(
     bio: profile.bio,
     studyLevel: profile.studyLevel ?? null,
     universityId: ownerUniversityId?.toString() ?? null,
+    customSubjects: profile.customSubjects ?? [],
     subjects: subjects.map((subject) => ({
       id: subject._id.toString(),
       name: subject.name,
@@ -423,7 +441,7 @@ async function findOwnTutorProfile(userId: string, session?: mongoose.ClientSess
 }
 
 function ownProfileResponse(
-  profile: Pick<TutorProfileFields, 'displayName' | 'bio' | 'studyLevel' | 'subjectIds' | 'status'> & {
+  profile: Pick<TutorProfileFields, 'displayName' | 'bio' | 'studyLevel' | 'subjectIds' | 'customSubjects' | 'status'> & {
     _id: Types.ObjectId;
     userId: Types.ObjectId;
     createdAt?: Date;
@@ -438,6 +456,7 @@ function ownProfileResponse(
     studyLevel: profile.studyLevel ?? null,
     universityId: universityId?.toString() ?? null,
     subjectIds: profile.subjectIds.map((id) => id.toString()),
+    customSubjects: profile.customSubjects ?? [],
     status: profile.status,
     ...(profile.createdAt ? { createdAt: profile.createdAt } : {}),
     ...(profile.updatedAt ? { updatedAt: profile.updatedAt } : {}),

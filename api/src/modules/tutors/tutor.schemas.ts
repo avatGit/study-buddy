@@ -14,11 +14,32 @@ export const profileInputSchema = z
 export const subjectIdsInputSchema = z
   .object({
     subjectIds: z.array(objectIdSchema).max(5, 'A tutor can select at most five subjects.'),
+    customSubjects: z.array(z.string().trim().min(1).max(120)).max(5).optional(),
   })
   .strict()
-  .refine(({ subjectIds }) => new Set(subjectIds).size === subjectIds.length, {
-    message: 'Subject IDs must not contain duplicates.',
-    path: ['subjectIds'],
+  .superRefine(({ subjectIds, customSubjects = [] }, context) => {
+    if (new Set(subjectIds).size !== subjectIds.length) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Subject IDs must not contain duplicates.',
+        path: ['subjectIds'],
+      });
+    }
+    if (subjectIds.length + customSubjects.length > 5) {
+      context.addIssue({
+        code: 'custom',
+        message: 'A tutor can select at most five subjects in total.',
+        path: ['customSubjects'],
+      });
+    }
+    const normalized = customSubjects.map((name) => name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase());
+    if (new Set(normalized).size !== normalized.length) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Custom subjects must not contain duplicates.',
+        path: ['customSubjects'],
+      });
+    }
   });
 
 const dayOfWeekSchema = z.number().int().min(0).max(6);

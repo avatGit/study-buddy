@@ -21,6 +21,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
   final _start = TextEditingController(text: '09:00');
   final _end = TextEditingController(text: '11:00');
   final _date = TextEditingController();
+  final _customSubject = TextEditingController();
   final _exceptionStart = TextEditingController(text: '09:00');
   final _exceptionEnd = TextEditingController(text: '10:00');
   final _timeZone = TextEditingController(text: 'Africa/Ouagadougou');
@@ -28,6 +29,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
   TutorStudyLevel _studyLevel = TutorStudyLevel.licence;
   bool _blockDay = true;
   bool _initialized = false;
+  bool _showCustomSubject = false;
 
   @override
   void initState() {
@@ -42,6 +44,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
     _start.dispose();
     _end.dispose();
     _date.dispose();
+    _customSubject.dispose();
     _exceptionStart.dispose();
     _exceptionEnd.dispose();
     _timeZone.dispose();
@@ -205,6 +208,9 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
             ),
             const SizedBox(height: AppSpacing.lg),
             Text('Matières', style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              '${profile.subjectIds.length + profile.customSubjects.length}/5 matières sélectionnées',
+            ),
             if (state.subjects.isEmpty)
               const EmptyView(
                 message: 'Aucune matière disponible pour le moment.',
@@ -218,19 +224,79 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
                       (subject) => FilterChip(
                         label: Text(subject.name),
                         selected: profile.subjectIds.contains(subject.id),
-                        onSelected: state.saving
+                        onSelected:
+                            state.saving ||
+                                (!profile.subjectIds.contains(subject.id) &&
+                                    profile.subjectIds.length +
+                                            profile.customSubjects.length >=
+                                        5)
                             ? null
                             : (selected) {
                                 final ids = [...profile.subjectIds];
                                 selected
                                     ? ids.add(subject.id)
                                     : ids.remove(subject.id);
-                                cubit.saveSubjects(ids);
+                                cubit.saveSubjects(
+                                  ids,
+                                  customSubjects: profile.customSubjects,
+                                );
                               },
                       ),
                     )
                     .toList(),
               ),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                ...profile.customSubjects.map(
+                  (subject) => InputChip(
+                    label: Text(subject),
+                    onDeleted: state.saving
+                        ? null
+                        : () => cubit.saveSubjects(
+                            profile.subjectIds,
+                            customSubjects: profile.customSubjects
+                                .where((item) => item != subject)
+                                .toList(),
+                          ),
+                  ),
+                ),
+                FilterChip(
+                  label: const Text('Autres'),
+                  selected: _showCustomSubject,
+                  onSelected: (selected) =>
+                      setState(() => _showCustomSubject = selected),
+                ),
+              ],
+            ),
+            if (_showCustomSubject) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _customSubject,
+                      maxLength: 120,
+                      textInputAction: TextInputAction.done,
+                      decoration: const InputDecoration(
+                        labelText: 'Autre matière',
+                        hintText: 'Saisis le nom de la matière',
+                      ),
+                      onSubmitted: (_) => _addCustomSubject(profile, cubit),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  IconButton.filledTonal(
+                    tooltip: 'Ajouter la matière',
+                    onPressed: state.saving
+                        ? null
+                        : () => _addCustomSubject(profile, cubit),
+                    icon: const Icon(Icons.add),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: AppSpacing.lg),
             Text(
               'Disponibilités hebdomadaires',
@@ -645,6 +711,54 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
         endTime: exception.kind == 'BLOCK_TIME' ? values[2] : null,
       );
     }
+  }
+
+  Future<void> _addCustomSubject(
+    OwnedTutorProfile profile,
+    TutorProfileCubit cubit,
+  ) async {
+    final name = _customSubject.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (name.isEmpty) {
+      _showSubjectMessage('Saisis le nom de la matière.');
+      return;
+    }
+    if (profile.subjectIds.length + profile.customSubjects.length >= 5) {
+      _showSubjectMessage('Tu peux sélectionner cinq matières au maximum.');
+      return;
+    }
+    final normalized = name.toLowerCase();
+    final duplicate = profile.customSubjects.any(
+      (item) =>
+          item.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase() ==
+          normalized,
+    );
+    final catalogMatch = context.read<TutorProfileCubit>().state.subjects.any(
+      (item) =>
+          item.name.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase() ==
+          normalized,
+    );
+    if (duplicate || catalogMatch) {
+      _showSubjectMessage(
+        catalogMatch
+            ? 'Cette matière existe déjà dans le catalogue. Sélectionne-la dans la liste.'
+            : 'Cette matière est déjà sélectionnée.',
+      );
+      return;
+    }
+    await cubit.saveSubjects(
+      profile.subjectIds,
+      customSubjects: [...profile.customSubjects, name],
+    );
+    if (mounted) {
+      _customSubject.clear();
+      setState(() => _showCustomSubject = false);
+    }
+  }
+
+  void _showSubjectMessage(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   static String _fieldLabel(String path) => switch (path) {

@@ -58,9 +58,14 @@ class TutorCardTile extends StatelessWidget {
             Wrap(
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.xs,
-              children: tutor.subjects
-                  .map((subject) => Chip(label: Text(subject.name)))
-                  .toList(growable: false),
+              children: [
+                ...tutor.subjects.map(
+                  (subject) => Chip(label: Text(subject.name)),
+                ),
+                ...tutor.customSubjects.map(
+                  (subject) => Chip(label: Text(subject)),
+                ),
+              ],
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(

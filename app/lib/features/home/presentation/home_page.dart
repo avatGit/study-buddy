@@ -369,24 +369,26 @@ class _UpcomingSessionsBlock extends StatelessWidget {
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Row(
           children: [
-          Icon(
-            Icons.event_note_outlined,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Mes prochaines séances',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                const Text('Consulte tes prochaines séances et retrouve les détails de tes rendez-vous.'),
-              ],
+            Icon(
+              Icons.event_note_outlined,
+              color: Theme.of(context).colorScheme.primary,
             ),
-          ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Voir mes rendez-vous',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  const Text(
+                    'Consulte tes prochaines séances et retrouve les détails de tes rendez-vous.',
+                  ),
+                ],
+              ),
+            ),
             const Icon(Icons.chevron_right),
           ],
         ),

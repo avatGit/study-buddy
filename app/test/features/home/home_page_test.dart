@@ -23,7 +23,7 @@ void main() {
 
     expect(find.text('Bonjour, Nikie'), findsOneWidget);
     expect(find.text('Mes prochaines séances'), findsOneWidget);
-    expect(find.text('Bientôt disponible'), findsOneWidget);
+    expect(find.text('Voir mes rendez-vous'), findsOneWidget);
     expect(find.text('Tuteurs à découvrir'), findsOneWidget);
     expect(find.text('Mathématiques'), findsWidgets);
     await tester.scrollUntilVisible(
@@ -32,7 +32,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Maya Lin'), findsOneWidget);
-    expect(find.text('Niveau d’étude : Bientôt disponible'), findsWidgets);
+    expect(find.text('Niveau d’étude : Non renseigné'), findsWidgets);
     await tester.scrollUntilVisible(
       find.text('Devenir tuteur'),
       250,
@@ -66,6 +66,29 @@ void main() {
       router.dispose();
     },
   );
+
+  testWidgets('upcoming sessions card opens the upcoming sessions view', (
+    tester,
+  ) async {
+    final router = _router(
+      searchRepository: MockTutorSearchRepository(),
+      profileRepository: MockTutorProfileRepository(),
+    );
+    await tester.pumpWidget(
+      MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Voir mes rendez-vous'));
+    await tester.pumpAndSettle();
+
+    expect(router.routeInformationProvider.value.uri.path, '/sessions');
+    expect(
+      router.routeInformationProvider.value.uri.queryParameters['view'],
+      'upcoming',
+    );
+    router.dispose();
+  });
 
   testWidgets('empty subjects and tutor results show separate empty states', (
     tester,
@@ -132,6 +155,7 @@ GoRouter _router({
       path: '/profile',
       builder: (context, state) => const Scaffold(body: Text('Espace tuteur')),
     ),
+    GoRoute(path: '/sessions', builder: (context, state) => const Text('Sessions')),
   ],
 );
 

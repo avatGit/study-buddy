@@ -176,8 +176,10 @@ class _SessionsPageState extends State<SessionsPage> {
           : <SessionRequestRecord>[];
       final sessions = _filter == 2
           ? data.sessions
-                .where((session) =>
-                    !widget.upcomingOnly || session.status == 'UPCOMING')
+                .where(
+                  (session) =>
+                      !widget.upcomingOnly || session.status == 'UPCOMING',
+                )
                 .toList(growable: false)
           : <SessionRecord>[];
       if (requests.isEmpty && sessions.isEmpty) {
