@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/time/zoned_datetime.dart';
 
@@ -29,12 +30,49 @@ class _SessionsPageState extends State<SessionsPage> {
   int _filter = 0;
   bool _openedResource = false;
   bool _working = false;
+  GoRouter? _router;
+  bool _wasOnSessions = false;
 
   @override
   void initState() {
     super.initState();
     _load = _fetch();
   }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final router = GoRouter.maybeOf(context);
+    if (identical(router, _router)) return;
+    _router?.routeInformationProvider.removeListener(_onLocationChanged);
+    _router = router;
+    _wasOnSessions = _isSessionsLocation(
+      router?.routeInformationProvider.value.uri.path ?? '',
+    );
+    router?.routeInformationProvider.addListener(_onLocationChanged);
+  }
+
+  @override
+  void dispose() {
+    _router?.routeInformationProvider.removeListener(_onLocationChanged);
+    super.dispose();
+  }
+
+  bool _isSessionsLocation(String path) =>
+      path == '/sessions' || path.startsWith('/sessions/');
+
+  void _onLocationChanged() {
+    final path = _router?.routeInformationProvider.value.uri.path ?? '';
+    final onSessions = _isSessionsLocation(path);
+    if (onSessions && !_wasOnSessions) _refresh();
+    _wasOnSessions = onSessions;
+  }
+
+  String _emptyMessage() => switch (_filter) {
+    0 => 'Aucune demande envoyée.',
+    1 => 'Aucune demande reçue.',
+    _ => 'Aucune séance.',
+  };
 
   Future<_SessionData> _fetch({bool refresh = false}) async {
     final requests = await Future.wait([
@@ -45,13 +83,24 @@ class _SessionsPageState extends State<SessionsPage> {
     return _SessionData(requests[0], requests[1], sessions);
   }
 
-  void _refresh() => setState(() => _load = _fetch(refresh: true));
+  Future<void> _refresh() async {
+    final next = _fetch(refresh: true);
+    setState(() {
+      _load = next;
+    });
+    try {
+      await next;
+    } on Object {
+      // FutureBuilder renders the failure state and its retry action.
+    }
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<_SessionData>(
     future: _load,
     builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) {
+      if (snapshot.connectionState == ConnectionState.waiting &&
+          !snapshot.hasData) {
         return const LoadingView(label: 'Chargement des demandes et séances…');
       }
       if (snapshot.hasError) {
@@ -59,6 +108,9 @@ class _SessionsPageState extends State<SessionsPage> {
           message: 'Impossible de charger tes séances.',
           onRetry: _refresh,
         );
+      }
+      if (!snapshot.hasData) {
+        return const LoadingView(label: 'Chargement des demandes et séances…');
       }
       final data = snapshot.data!;
       if (!_openedResource && widget.resourceId != null) {
@@ -121,21 +173,28 @@ class _SessionsPageState extends State<SessionsPage> {
           : <SessionRequestRecord>[];
       final sessions = _filter == 2 ? data.sessions : <SessionRecord>[];
       if (requests.isEmpty && sessions.isEmpty) {
-        return Column(
-          children: [
-            _filterSelector(),
-            const Expanded(
-              child: EmptyView(message: 'Aucune demande ou séance ici.'),
-            ),
-          ],
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(AppSpacing.md),
+            children: [
+              _filterSelector(),
+              const SizedBox(height: AppSpacing.section),
+              EmptyView(message: _emptyMessage()),
+            ],
+          ),
         );
       }
       return RefreshIndicator(
-        onRefresh: () async => _refresh(),
+        onRefresh: _refresh,
         child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(AppSpacing.md),
           children: [
             _filterSelector(),
+            if (snapshot.connectionState == ConnectionState.waiting)
+              const LinearProgressIndicator(),
             const SizedBox(height: AppSpacing.sm),
             if (_filter < 2)
               ...requests.map((item) => _requestCard(item, _filter == 1)),
@@ -170,7 +229,7 @@ class _SessionsPageState extends State<SessionsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Demande · ${request.status}',
+            'Demande · ${sessionRequestStatusLabel(request.status)}',
             style: Theme.of(context).textTheme.titleMedium,
           ),
           Text(
@@ -240,7 +299,7 @@ class _SessionsPageState extends State<SessionsPage> {
   ) => showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text('Demande · ${request.status}'),
+      title: Text('Demande · ${sessionRequestStatusLabel(request.status)}'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

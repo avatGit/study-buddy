@@ -301,5 +301,15 @@ String sessionStatusLabel(String status) => switch (status) {
   _ => status,
 };
 
+String sessionRequestStatusLabel(String status) => switch (status) {
+  'PENDING' => 'En attente',
+  'COUNTER_PROPOSED' => 'Contre-proposition',
+  'ACCEPTED' => 'Confirmée',
+  'REJECTED' => 'Refusée',
+  'CANCELLED' => 'Annulée',
+  'EXPIRED' => 'Expirée',
+  _ => 'Statut inconnu',
+};
+
 bool canReviewSession(SessionRecord session, StudyUser user) =>
     session.learnerId == user.id && session.status == 'HELD';

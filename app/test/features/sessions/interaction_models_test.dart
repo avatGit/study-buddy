@@ -65,6 +65,27 @@ void main() {
     expect(notification.resourceId, 'dispute-1');
     expect(notification.type, 'DISPUTE_OPENED');
   });
+
+  test('session request lifecycle statuses have French labels', () {
+    expect(
+      [
+        'PENDING',
+        'COUNTER_PROPOSED',
+        'ACCEPTED',
+        'REJECTED',
+        'CANCELLED',
+        'EXPIRED',
+      ].map(sessionRequestStatusLabel).toList(),
+      [
+        'En attente',
+        'Contre-proposition',
+        'Confirmée',
+        'Refusée',
+        'Annulée',
+        'Expirée',
+      ],
+    );
+  });
 }
 
 final _time = DateTime.utc(2026, 11, 29, 10);

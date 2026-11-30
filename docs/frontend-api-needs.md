@@ -22,18 +22,18 @@ Besoins qui restent hors du contrat actuel :
 - La carte de recherche ne contient pas les horaires, seulement les champs tutor card décrits par OpenAPI. L’UI demande donc d’ouvrir le profil pour consulter les disponibilités.
 - Le profil public renvoie les disponibilités récurrentes, mais ni les exceptions datées ni `averageRating` / `reviewCount`; les exceptions ne sont donc pas présentées comme des indisponibilités confirmées. Les agrégats apparaissent sur la carte de recherche uniquement lorsqu’ils y sont fournis.
 - Aucun endpoint public ne liste les avis détaillés. Le profil signale leur indisponibilité plutôt que d’afficher des données inventées.
-- `POST /api/session-requests` n’existe pas encore dans OpenAPI/runtime. L’action « Demander une séance » est désactivée et le parcours est reporté en **V2**.
+- `POST /api/session-requests` crée une demande et renvoie directement un objet `SessionRequest` en statut `PENDING`; `GET /api/session-requests` renvoie une page filtrable par `role` (`learner` ou `tutor`) et `status`.
 
-## Parcours #25 — V2
+## Parcours #25 — demandes, séances, avis, litiges et notifications
 
-Décision de l’équipe : aucun parcours de demandes, séances, avis, litiges, notifications ou administration n’est implémenté dans l’application V1. Les routes API correspondantes sont absentes de l’OpenAPI et du runtime. L’interface V1 affiche l’écran partagé « Bientôt disponible » ou un bouton désactivé portant ce libellé; elle ne contient aucun repository, Cubit ou mock pour ces parcours. Le comportement V2 sera défini lorsque les routes API seront disponibles.
+Les endpoints de demandes et de séances sont présents dans OpenAPI et le runtime. Flutter lit les demandes comme `learner` et comme `tutor`, ainsi que les séances du participant. Les listes ne filtrent pas par statut afin que l’historique conserve les demandes en attente, contre-proposées, acceptées, refusées, annulées et expirées, ainsi que les statuts de séance.
 
 ## Accueil apprenant
 
 - `GET /api/tutors` applique déjà le périmètre universitaire du compte (même université et profils globaux). Il n’existe pas de filtre permettant de parcourir toutes les universités; l’accueil ne prétend donc pas proposer une recherche interuniversitaire.
 - Les cartes `GET /api/tutors` ne contiennent pas le niveau d’étude; l’accueil affiche « Niveau d’étude : Bientôt disponible » au lieu d’inventer une valeur.
 - La cloche de notifications n’a pas de compteur non lu disponible en V1. Le compteur de la maquette n’est pas affiché et l’entrée notifications mène à l’écran V2.
-- Les prochaines séances n’ont pas de route listant les séances de l’apprenant. Le bloc affiche « Bientôt disponible » jusqu’à la V2.
+- `GET /api/sessions` est disponible. L’accueil n’est pas encore connecté à cette route et son bloc de prochaines séances reste « Bientôt disponible »; l’onglet Mes séances l’utilise.
 
 ## Profil tuteur (#26)
 
