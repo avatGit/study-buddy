@@ -252,63 +252,19 @@ class _LearnerHomeContent extends StatelessWidget {
 
   Widget _emptyTutors(BuildContext context) => Card(
     clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: () => context.go('/search'),
-      child: Ink(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Theme.of(context).colorScheme.primaryContainer,
-              Theme.of(context).colorScheme.surfaceContainerHighest,
-            ],
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Trouve le bon accompagnement',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ),
-                  Image.asset(
-                    'assets/branding/study-buddy-icon.png',
-                    width: 64,
-                    height: 64,
-                    semanticLabel: 'StudyBuddy',
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              const Text(
-                'Aucun profil de tuteur actif n’est visible dans ton périmètre pour le moment. '
-                'Explore les profils et les matières disponibles.',
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Row(
-                children: [
-                  Text(
-                    'Découvrir les tuteurs',
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Icon(
-                    Icons.arrow_forward,
-                    size: 18,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ],
-              ),
-            ],
+    child: Semantics(
+      button: true,
+      label: 'Découvrir les tuteurs',
+      child: InkWell(
+        key: const ValueKey('tutor-discovery-banner'),
+        onTap: () => context.go('/search'),
+        child: AspectRatio(
+          aspectRatio: 1672 / 1000,
+          child: Image.asset(
+            'assets/branding/tutor-discovery-banner.png',
+            width: double.infinity,
+            fit: BoxFit.cover,
+            excludeFromSemantics: true,
           ),
         ),
       ),

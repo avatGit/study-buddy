@@ -671,6 +671,7 @@ describe('tutor profile API', () => {
       bio: 'Public tutoring biography',
       studyLevel: null,
       universityId: universityA._id.toString(),
+      customSubjects: [],
       subjects: expect.arrayContaining([
         { id: globalSubject.toString(), name: 'Public Mathematics' },
         { id: universitySubject.toString(), name: 'University Mathematics', code: 'MAT-A' },
@@ -949,7 +950,7 @@ describe('tutor profile API', () => {
     expect(result.body.items.map((item: { id: string }) => item.id)).not.toContain(ownTutorId);
     const card = result.body.items[0];
     expect(Object.keys(card).sort()).toEqual(
-      ['id', 'displayName', 'bio', 'studyLevel', 'universityId', 'subjects', 'averageRating', 'reviewCount'].sort(),
+      ['id', 'displayName', 'bio', 'studyLevel', 'universityId', 'customSubjects', 'subjects', 'averageRating', 'reviewCount'].sort(),
     );
     expect(card.subjects).toEqual([
       expect.objectContaining({ id: globalSubject.toString(), name: 'Algebra', universityId: null }),

@@ -107,12 +107,15 @@ void main() {
       findsOneWidget,
     );
     await tester.scrollUntilVisible(
-      find.text('Trouve le bon accompagnement'),
+      find.byKey(const ValueKey('tutor-discovery-banner')),
       250,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.textContaining('Aucun profil de tuteur actif'), findsOneWidget);
-    await tester.tap(find.text('Trouve le bon accompagnement'));
+    expect(find.byType(Image), findsWidgets);
+    final bannerRect = tester.getRect(
+      find.byKey(const ValueKey('tutor-discovery-banner')),
+    );
+    await tester.tapAt(Offset(bannerRect.center.dx, bannerRect.top + 40));
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/search');
     router.dispose();
