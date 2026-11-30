@@ -107,17 +107,20 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
       final availableCatalogSubjects = state.subjects
           .where((subject) => !profile.subjectIds.contains(subject.id))
           .toList(growable: false);
-      return ListView(
+      final pageTheme = Theme.of(context).copyWith(
+        textTheme: Theme.of(context).textTheme.apply(fontSizeFactor: 0.94),
+      );
+      final content = ListView(
         padding: const EdgeInsets.all(AppSpacing.pageMargin),
         children: [
           Text(
             'Mon espace tuteur',
-            style: Theme.of(context).textTheme.headlineSmall,
+            style: pageTheme.textTheme.titleLarge,
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
             'Tu restes aussi apprenant sur StudyBuddy.',
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: pageTheme.textTheme.bodyMedium,
           ),
           const SizedBox(height: AppSpacing.md),
           Card(
@@ -140,7 +143,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
                           : profile.status == TutorProfileStatus.active
                           ? 'Profil publié'
                           : 'Profil en brouillon',
-                      style: Theme.of(context).textTheme.titleMedium,
+                      style: pageTheme.textTheme.titleMedium,
                     ),
                   ),
                 ],
@@ -163,7 +166,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
             ),
           if (!isSuspended) ...[
             const SizedBox(height: AppSpacing.lg),
-            Text('Ton profil', style: Theme.of(context).textTheme.titleLarge),
+            Text('Ton profil', style: pageTheme.textTheme.titleMedium),
             const SizedBox(height: AppSpacing.sm),
             TextFormField(
               controller: _name,
@@ -210,18 +213,22 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
                     },
             ),
             const SizedBox(height: AppSpacing.sm),
-            OutlinedButton(
-              onPressed: state.saving
-                  ? null
-                  : () => cubit.saveProfile(
-                      displayName: _name.text,
-                      bio: _bio.text,
-                      studyLevel: _studyLevel,
-                    ),
-              child: const Text('Enregistrer mon profil'),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: state.saving
+                    ? null
+                    : () => cubit.saveProfile(
+                        displayName: _name.text,
+                        bio: _bio.text,
+                        studyLevel: _studyLevel,
+                      ),
+                icon: const Icon(Icons.save_outlined),
+                label: const Text('Enregistrer mon profil'),
+              ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            Text('Matières', style: Theme.of(context).textTheme.titleLarge),
+            Text('Matières', style: pageTheme.textTheme.titleMedium),
             Text(
               '${profile.subjectIds.length + profile.customSubjects.length}/5 matières sélectionnées',
             ),
@@ -350,7 +357,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
             const SizedBox(height: AppSpacing.lg),
             Text(
               'Disponibilités hebdomadaires',
-              style: Theme.of(context).textTheme.titleLarge,
+              style: pageTheme.textTheme.titleMedium,
             ),
             TextField(
               controller: _timeZone,
@@ -439,7 +446,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
             const SizedBox(height: AppSpacing.lg),
             Text(
               'Exceptions de date',
-              style: Theme.of(context).textTheme.titleLarge,
+              style: pageTheme.textTheme.titleMedium,
             ),
             const Text(
               'Une exception bloque une partie de tes disponibilités. Elle ne crée jamais de créneau.',
@@ -513,13 +520,15 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
               label: const Text('Ajouter une exception'),
             ),
             const SizedBox(height: AppSpacing.lg),
-            Text('Preview', style: Theme.of(context).textTheme.titleLarge),
-            OutlinedButton.icon(
-              onPressed: state.saving
-                  ? null
-                  : () => _showPreview(profile, state),
-              icon: const Icon(Icons.visibility_outlined),
-              label: const Text('Preview'),
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton.icon(
+                onPressed: state.saving
+                    ? null
+                    : () => _showPreview(profile, state),
+                icon: const Icon(Icons.visibility_outlined),
+                label: const Text('Prévisualiser mon profil'),
+              ),
             ),
             if (missing.isNotEmpty)
               Card(
@@ -539,33 +548,45 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                 child: Text(
                   state.failure!.message,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  style: TextStyle(color: pageTheme.colorScheme.error),
                 ),
               ),
             if (state.failure?.fieldErrors.isNotEmpty ?? false)
               ...state.failure!.fieldErrors.entries.map(
                 (entry) => Text(
                   '${_fieldLabel(entry.key)} : ${entry.value}',
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  style: TextStyle(color: pageTheme.colorScheme.error),
                 ),
               ),
             if (profile.status == TutorProfileStatus.active)
-              OutlinedButton(
-                onPressed: state.saving ? null : cubit.unpublish,
-                child: const Text('Masquer mon profil'),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: state.saving ? null : cubit.unpublish,
+                  icon: const Icon(Icons.visibility_off_outlined),
+                  label: const Text('Masquer mon profil'),
+                ),
               )
             else
-              FilledButton(
-                onPressed: state.saving || missing.isNotEmpty
-                    ? null
-                    : () => _confirmPublish(cubit),
-                child: state.saving
-                    ? const CircularProgressIndicator()
-                    : const Text('Publier mon profil'),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: state.saving || missing.isNotEmpty
+                      ? null
+                      : () => _confirmPublish(cubit),
+                  icon: state.saving
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.publish_outlined),
+                  label: const Text('Publier mon profil'),
+                ),
               ),
           ],
         ],
       );
+      return _editorFrame(pageTheme, content);
     },
   );
 
@@ -820,6 +841,16 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
     'universityId' => 'Université',
     _ => path,
   };
+
+  Widget _editorFrame(ThemeData theme, Widget child) => Theme(
+    data: theme,
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: child,
+      ),
+    ),
+  );
   static String _dayName(int day) => const [
     'Dimanche',
     'Lundi',

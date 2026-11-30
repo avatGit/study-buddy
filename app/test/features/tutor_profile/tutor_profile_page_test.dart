@@ -35,6 +35,8 @@ void main() {
     );
     expect(selector, findsOneWidget);
     expect(find.text('Physique'), findsNothing);
+    await tester.ensureVisible(selector);
+    await tester.pumpAndSettle();
     await tester.tap(selector);
     await tester.pumpAndSettle();
     expect(find.text('Physique'), findsOneWidget);
@@ -69,15 +71,18 @@ void main() {
     await tester.tap(find.text('Autres'));
     await tester.pumpAndSettle();
     final field = find.byWidgetPredicate(
-      (widget) => widget is TextField &&
+      (widget) =>
+          widget is TextField &&
           widget.decoration?.labelText == 'Autre matière',
     );
     await tester.enterText(field, 'Algorithmique avancée');
     await tester.tap(find.byTooltip('Ajouter la matière'));
     await tester.pumpAndSettle();
 
-    expect(tester.widget<TextField>(field).controller!.text,
-        'Algorithmique avancée');
+    expect(
+      tester.widget<TextField>(field).controller!.text,
+      'Algorithmique avancée',
+    );
     expect(find.text('Échec réseau pendant l’enregistrement'), findsOneWidget);
     await cubit.close();
   });
@@ -137,7 +142,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final previewButton = find.widgetWithText(OutlinedButton, 'Preview');
+    final previewButton = find.widgetWithText(
+      OutlinedButton,
+      'Prévisualiser mon profil',
+    );
     await tester.scrollUntilVisible(
       previewButton,
       300,
@@ -199,7 +207,10 @@ void main() {
       );
       await tester.enterText(nameField, 'Nom non enregistré');
       await tester.enterText(bioField, 'Biographie non enregistrée');
-      final previewButton = find.widgetWithText(OutlinedButton, 'Preview');
+      final previewButton = find.widgetWithText(
+        OutlinedButton,
+        'Prévisualiser mon profil',
+      );
       await tester.scrollUntilVisible(
         previewButton,
         300,
