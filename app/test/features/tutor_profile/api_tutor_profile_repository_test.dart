@@ -40,7 +40,10 @@ void main() {
       bio: 'Tutor bio',
       studyLevel: TutorStudyLevel.master,
     );
-    await repository.saveSubjects(['subject-1']);
+    await repository.saveSubjects(
+      ['subject-1'],
+      customSubjects: ['Algorithmique avancée'],
+    );
     await repository.addAvailability(
       dayOfWeek: 1,
       startTime: '09:00',
@@ -87,6 +90,7 @@ void main() {
     });
     expect(adapter.calls[3].body, {
       'subjectIds': ['subject-1'],
+      'customSubjects': ['Algorithmique avancée'],
     });
     expect(adapter.calls[4].body, {
       'dayOfWeek': 1,

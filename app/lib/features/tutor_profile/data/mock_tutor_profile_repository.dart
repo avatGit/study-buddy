@@ -62,8 +62,18 @@ class MockTutorProfileRepository implements TutorProfileRepository {
   }
 
   @override
-  Future<OwnedTutorProfile> saveSubjects(List<String> subjectIds) async {
+  Future<OwnedTutorProfile> saveSubjects(
+    List<String> subjectIds, {
+    List<String> customSubjects = const [],
+  }) async {
+    final cleanedCustom = customSubjects
+        .map((name) => name.trim().replaceAll(RegExp(r'\s+'), ' '))
+        .where((name) => name.isNotEmpty)
+        .toList(growable: false);
     if (subjectIds.toSet().length != subjectIds.length ||
+        subjectIds.length + cleanedCustom.length > 5 ||
+        cleanedCustom.map((name) => name.toLowerCase()).toSet().length !=
+            cleanedCustom.length ||
         subjectIds.any(
           (id) => !_catalogue.any((subject) => subject.id == id),
         )) {
@@ -73,7 +83,10 @@ class MockTutorProfileRepository implements TutorProfileRepository {
       ..clear()
       ..addAll(subjectIds);
     _hasProfile = true;
-    _profile = _profile.copy(subjectIds: List.unmodifiable(_subjectIds));
+    _profile = _profile.copy(
+      subjectIds: List.unmodifiable(_subjectIds),
+      customSubjects: cleanedCustom,
+    );
     return _profile;
   }
 
@@ -263,6 +276,7 @@ extension on OwnedTutorProfile {
     String? bio,
     String? universityId,
     List<String>? subjectIds,
+    List<String>? customSubjects,
     TutorProfileStatus? status,
     TutorStudyLevel? studyLevel,
   }) => OwnedTutorProfile(
@@ -271,6 +285,7 @@ extension on OwnedTutorProfile {
     bio: bio ?? this.bio,
     universityId: universityId ?? this.universityId,
     subjectIds: subjectIds ?? this.subjectIds,
+    customSubjects: customSubjects ?? this.customSubjects,
     status: status ?? this.status,
     studyLevel: studyLevel ?? this.studyLevel,
   );

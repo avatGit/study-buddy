@@ -16,12 +16,9 @@ void main() {
 
       final loadingSubjects = cubit.loadSubjects();
       expect(cubit.state.subjects.loading, isTrue);
-      expect(cubit.state.tutors.loading, isTrue);
-
       repository.subjectsCompleter.complete(const []);
       await loadingSubjects;
       expect(cubit.state.subjects.loaded, isTrue);
-      expect(cubit.state.tutors.loading, isTrue);
 
       await cubit.close();
     },
@@ -35,8 +32,7 @@ void main() {
 
     expect(cubit.state.subjects.failure, isNotNull);
     expect(cubit.state.subjects.data, isNull);
-    expect(cubit.state.tutors.failure, isNull);
-    expect(cubit.state.tutors.data, hasLength(1));
+    expect(repository.tutorSearchCalls, 0);
     expect(cubit.state.ownedProfile.loaded, isTrue);
 
     repository.failSubjects = false;
@@ -45,23 +41,16 @@ void main() {
     await cubit.close();
   });
 
-  test(
-    'tutor errors do not block subject shortcuts and can be retried',
-    () async {
-      final repository = _HomeSearchRepository(failTutors: true);
-      final cubit = _home(repository);
+  test('home leaves tutor results to the dedicated search screen', () async {
+    final repository = _HomeSearchRepository();
+    final cubit = _home(repository);
 
-      await cubit.load();
+    await cubit.load();
 
-      expect(cubit.state.subjects.data, hasLength(1));
-      expect(cubit.state.tutors.failure?.kind, FailureKind.network);
-      repository.failTutors = false;
-      await cubit.loadTutors();
-      expect(cubit.state.tutors.data, hasLength(1));
-      expect(cubit.state.tutors.failure, isNull);
-      await cubit.close();
-    },
-  );
+    expect(cubit.state.subjects.data, hasLength(1));
+    expect(repository.tutorSearchCalls, 0);
+    await cubit.close();
+  });
 
   test('loads university label only when account has an affiliation', () async {
     final repository = _HomeSearchRepository();
@@ -88,11 +77,11 @@ HomeCubit _home(_HomeSearchRepository repository, {String? universityId}) =>
     );
 
 class _HomeSearchRepository implements TutorSearchRepository {
-  _HomeSearchRepository({this.failSubjects = false, this.failTutors = false});
+  _HomeSearchRepository({this.failSubjects = false});
 
   bool failSubjects;
-  bool failTutors;
   int universityCalls = 0;
+  int tutorSearchCalls = 0;
 
   @override
   Future<List<SubjectOption>> subjects() async {
@@ -107,9 +96,7 @@ class _HomeSearchRepository implements TutorSearchRepository {
     required int page,
     required TutorSearchFilters filters,
   }) async {
-    if (failTutors) {
-      throw const AppFailure(kind: FailureKind.network, message: 'Hors ligne');
-    }
+    tutorSearchCalls++;
     return const TutorPage(items: [_tutor], page: 1, limit: 20, total: 1);
   }
 

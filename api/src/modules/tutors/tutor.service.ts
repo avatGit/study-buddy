@@ -5,6 +5,13 @@ import { User } from "../auth/models/user.js";
 import { RecurringAvailability } from "../availability/models/recurring-availability.js";
 import { Subject } from "../subjects/models/subject.js";
 import { University } from "../universities/models/university.js";
+import mongoose, { Types } from 'mongoose';
+import { ApiError } from '../../common/api-error.js';
+import type { AuthClaims } from '../auth/auth.types.js';
+import { User } from '../auth/models/user.js';
+import { RecurringAvailability } from '../availability/models/recurring-availability.js';
+import { Subject, normalizeSubjectNameValue } from '../subjects/models/subject.js';
+import { University } from '../universities/models/university.js';
 import type {
   AvailabilityInput,
   AvailabilityPatch,
@@ -150,7 +157,23 @@ export async function replaceOwnSubjects(
         );
       }
 
+      const customSubjects = input.customSubjects?.map((name) => name.trim().replace(/\s+/g, ' '))
+        ?? profile.customSubjects
+        ?? [];
+      if (subjectIds.length + customSubjects.length > 5) {
+        throw validationError('customSubjects', 'A tutor can select at most five subjects in total.');
+      }
+      const selectedSubjects = await Subject.find({ _id: { $in: subjectIds } })
+        .select('normalizedName')
+        .session(session)
+        .lean();
+      const catalogNames = new Set(selectedSubjects.map((subject) => subject.normalizedName));
+      if (customSubjects.some((name) => catalogNames.has(normalizeSubjectNameValue(name)))) {
+        throw validationError('customSubjects', 'Use the catalog entry instead of duplicating a catalog subject.');
+      }
+
       profile.subjectIds = subjectIds;
+      profile.customSubjects = customSubjects;
       await profile.save({ session });
       response = ownProfileResponse(profile, user.universityId);
     });
@@ -337,12 +360,15 @@ export async function getPublicTutorProfile(
     ownerAvatarPublicId,
     ownerAvatarVersion,
   } = await findPublicTutorProfileInScope(viewerClaims, profileId);
+  const { profile, ownerUniversityId } = await findPublishedTutorProfile(
+    viewerClaims,
+    profileId,
+  );
 
   const [subjects, availabilities] = await Promise.all([
     Subject.find({
       _id: { $in: profile.subjectIds },
       isActive: true,
-      universityId: { $in: scopedUniversityIds(viewerUniversityId) },
     })
       .select("name code")
       .sort({ normalizedName: 1 })
@@ -360,6 +386,7 @@ export async function getPublicTutorProfile(
     studyLevel: profile.studyLevel ?? null,
     universityId: ownerUniversityId?.toString() ?? null,
     avatarUrl: avatarUrl(cloudName, ownerAvatarPublicId, ownerAvatarVersion),
+    customSubjects: profile.customSubjects ?? [],
     subjects: subjects.map((subject) => ({
       id: subject._id.toString(),
       name: subject.name,
@@ -369,11 +396,11 @@ export async function getPublicTutorProfile(
   };
 }
 
-export async function findPublicTutorProfileInScope(
-  viewerClaims: AuthClaims,
+export async function findPublishedTutorProfile(
+  claims: AuthClaims,
   profileId: string,
 ) {
-  const viewer = await findUser(viewerClaims.sub);
+  await findUser(claims.sub);
   const profile = await TutorProfile.findOne({
     _id: profileId,
     status: "ACTIVE",
@@ -389,7 +416,6 @@ export async function findPublicTutorProfileInScope(
 
   return {
     profile,
-    viewerUniversityId: viewer.universityId,
     ownerUniversityId: owner.universityId,
     ownerAvatarPublicId: owner.avatarPublicId,
     ownerAvatarVersion: owner.avatarVersion,
@@ -490,15 +516,6 @@ function scopedUniversityIds(
   return universityId ? [null, universityId] : [null];
 }
 
-function isInUniversityScope(
-  ownerUniversityId: Types.ObjectId | null | undefined,
-  viewerUniversityId: Types.ObjectId | null | undefined,
-): boolean {
-  return (
-    !ownerUniversityId || Boolean(viewerUniversityId?.equals(ownerUniversityId))
-  );
-}
-
 async function findUser(userId: string, session?: mongoose.ClientSession) {
   const query = User.findById(userId);
   if (session) query.session(session);
@@ -519,10 +536,7 @@ async function findOwnTutorProfile(
 }
 
 function ownProfileResponse(
-  profile: Pick<
-    TutorProfileFields,
-    "displayName" | "bio" | "studyLevel" | "subjectIds" | "status"
-  > & {
+  profile: Pick<TutorProfileFields, 'displayName' | 'bio' | 'studyLevel' | 'subjectIds' | 'customSubjects' | 'status'> & {
     _id: Types.ObjectId;
     userId: Types.ObjectId;
     createdAt?: Date;
@@ -537,6 +551,7 @@ function ownProfileResponse(
     studyLevel: profile.studyLevel ?? null,
     universityId: universityId?.toString() ?? null,
     subjectIds: profile.subjectIds.map((id) => id.toString()),
+    customSubjects: profile.customSubjects ?? [],
     status: profile.status,
     ...(profile.createdAt ? { createdAt: profile.createdAt } : {}),
     ...(profile.updatedAt ? { updatedAt: profile.updatedAt } : {}),

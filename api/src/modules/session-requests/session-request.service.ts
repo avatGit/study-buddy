@@ -76,13 +76,6 @@ function isDuplicateKeyError(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
 }
 
-function isInUniversityScope(
-  ownerUniversityId: Types.ObjectId | null | undefined,
-  viewerUniversityId: Types.ObjectId | null | undefined,
-): boolean {
-  return !ownerUniversityId || Boolean(viewerUniversityId?.equals(ownerUniversityId));
-}
-
 function scopedUniversityIds(
   universityId: Types.ObjectId | null | undefined,
 ): (Types.ObjectId | null)[] {
@@ -388,17 +381,15 @@ export async function createSessionRequest(
   const tutorProfileId = new Types.ObjectId(input.tutorProfileId);
   const subjectId = new Types.ObjectId(input.subjectId);
 
-  const learner = await User.findById(learnerId).select('universityId').lean();
+  const learner = await User.findById(learnerId).select('_id').lean();
   if (!learner) throw unauthorized();
 
-  // Only ACTIVE profiles within the caller's university/global scope are visible.
+  // Only published ACTIVE profiles are visible to learners across universities.
   const profile = await TutorProfile.findOne({ _id: tutorProfileId, status: 'ACTIVE' }).lean();
   if (!profile) throw notFound('Tutor profile not found.');
 
   const tutorOwner = await User.findById(profile.userId).select('universityId').lean();
-  if (!tutorOwner || !isInUniversityScope(tutorOwner.universityId, learner.universityId)) {
-    throw notFound('Tutor profile not found.');
-  }
+  if (!tutorOwner) throw notFound('Tutor profile not found.');
 
   // Reject self-requests
   if (profile.userId.toString() === claims.sub) {

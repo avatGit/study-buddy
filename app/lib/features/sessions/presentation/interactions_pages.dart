@@ -12,12 +12,14 @@ class SessionsPage extends StatefulWidget {
   const SessionsPage({
     required this.repository,
     required this.user,
+    this.upcomingOnly = false,
     this.resourceType,
     this.resourceId,
     super.key,
   });
   final ApiInteractionsRepository repository;
   final StudyUser user;
+  final bool upcomingOnly;
   final String? resourceType;
   final String? resourceId;
 
@@ -36,6 +38,7 @@ class _SessionsPageState extends State<SessionsPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.upcomingOnly) _filter = 2;
     _load = _fetch();
   }
 
@@ -171,7 +174,14 @@ class _SessionsPageState extends State<SessionsPage> {
           : _filter == 1
           ? data.asTutor
           : <SessionRequestRecord>[];
-      final sessions = _filter == 2 ? data.sessions : <SessionRecord>[];
+      final sessions = _filter == 2
+          ? data.sessions
+                .where(
+                  (session) =>
+                      !widget.upcomingOnly || session.status == 'UPCOMING',
+                )
+                .toList(growable: false)
+          : <SessionRecord>[];
       if (requests.isEmpty && sessions.isEmpty) {
         return RefreshIndicator(
           onRefresh: _refresh,
@@ -233,11 +243,11 @@ class _SessionsPageState extends State<SessionsPage> {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           Text(
-            '${dateTimeInZone(request.startAt, request.timeZone)} – ${dateTimeInZone(request.endAt, request.timeZone)} · ${request.timeZone}',
+            '${_requestDateTime(request.startAt, request.timeZone)} – ${_requestDateTime(request.endAt, request.timeZone)} · ${request.timeZone}',
           ),
           if (request.counterStartAt != null)
             Text(
-              'Contre-proposition · ${dateTimeInZone(request.counterStartAt!, request.timeZone)} – ${dateTimeInZone(request.counterEndAt!, request.timeZone)} · ${request.timeZone}',
+              'Contre-proposition · ${_requestDateTime(request.counterStartAt!, request.timeZone)} – ${_requestDateTime(request.counterEndAt!, request.timeZone)} · ${request.timeZone}',
             ),
           Wrap(
             spacing: 8,
@@ -305,11 +315,11 @@ class _SessionsPageState extends State<SessionsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '${dateTimeInZone(request.startAt, request.timeZone)} – ${dateTimeInZone(request.endAt, request.timeZone)} · ${request.timeZone}',
+            '${_requestDateTime(request.startAt, request.timeZone)} – ${_requestDateTime(request.endAt, request.timeZone)} · ${request.timeZone}',
           ),
           if (request.counterStartAt != null)
             Text(
-              'Contre-proposition · ${dateTimeInZone(request.counterStartAt!, request.timeZone)} – ${dateTimeInZone(request.counterEndAt!, request.timeZone)} · ${request.timeZone}',
+              'Contre-proposition · ${_requestDateTime(request.counterStartAt!, request.timeZone)} – ${_requestDateTime(request.counterEndAt!, request.timeZone)} · ${request.timeZone}',
             ),
         ],
       ),
@@ -367,15 +377,57 @@ class _SessionsPageState extends State<SessionsPage> {
   );
 
   Widget _sessionCard(SessionRecord session) => Card(
-    child: ListTile(
-      title: Text('Séance · ${sessionStatusLabel(session.status)}'),
-      subtitle: Text(
-        '${dateTimeInZone(session.startAt, session.timeZone)} – ${dateTimeInZone(session.endAt, session.timeZone)} · ${session.timeZone}',
-      ),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(AppRadii.lg),
       onTap: () => _sessionActions(session),
-      trailing: const Icon(Icons.chevron_right),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${_sessionDate(session)} · ${_sessionTime(session)}',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text('Tuteur · ${session.tutorFullName ?? 'Non renseigné'}'),
+                  Text('Matière · ${session.subjectName ?? 'Non renseignée'}'),
+                  Text('Statut · ${sessionStatusLabel(session.status)}'),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right),
+          ],
+        ),
+      ),
     ),
   );
+
+  String _sessionDate(SessionRecord session) {
+    final date = dateTimeInZone(session.startAt, session.timeZone);
+    return '${(date.year % 100).toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}';
+  }
+
+  String _requestDateTime(DateTime instant, String timeZone) {
+    final local = dateTimeInZone(instant, timeZone);
+    final date =
+        '${(local.year % 100).toString().padLeft(2, '0')}/'
+        '${local.month.toString().padLeft(2, '0')}/'
+        '${local.day.toString().padLeft(2, '0')}';
+    final time =
+        '${local.hour.toString().padLeft(2, '0')}:'
+        '${local.minute.toString().padLeft(2, '0')}';
+    return '$date · $time';
+  }
+
+  String _sessionTime(SessionRecord session) {
+    final time = dateTimeInZone(session.startAt, session.timeZone);
+    return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+  }
 
   Future<void> _act(Future<Object?> Function() action) async {
     if (_working) return;

@@ -46,6 +46,7 @@ class OwnedTutorProfile {
     required this.bio,
     required this.subjectIds,
     required this.status,
+    this.customSubjects = const [],
     this.studyLevel,
     this.universityId,
   });
@@ -55,6 +56,7 @@ class OwnedTutorProfile {
   final String bio;
   final String? universityId;
   final List<String> subjectIds;
+  final List<String> customSubjects;
   final TutorProfileStatus status;
   final TutorStudyLevel? studyLevel;
 
@@ -108,7 +110,10 @@ abstract interface class TutorProfileRepository {
     required TutorStudyLevel studyLevel,
     String? universityId,
   });
-  Future<OwnedTutorProfile> saveSubjects(List<String> subjectIds);
+  Future<OwnedTutorProfile> saveSubjects(
+    List<String> subjectIds, {
+    List<String> customSubjects = const [],
+  });
   Future<WeeklyAvailability> addAvailability({
     required int dayOfWeek,
     required String startTime,

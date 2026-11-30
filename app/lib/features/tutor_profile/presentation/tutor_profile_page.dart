@@ -21,6 +21,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
   final _start = TextEditingController(text: '09:00');
   final _end = TextEditingController(text: '11:00');
   final _date = TextEditingController();
+  final _customSubject = TextEditingController();
   final _exceptionStart = TextEditingController(text: '09:00');
   final _exceptionEnd = TextEditingController(text: '10:00');
   final _timeZone = TextEditingController(text: 'Africa/Ouagadougou');
@@ -28,6 +29,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
   TutorStudyLevel _studyLevel = TutorStudyLevel.licence;
   bool _blockDay = true;
   bool _initialized = false;
+  bool _showCustomSubject = false;
 
   @override
   void initState() {
@@ -42,6 +44,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
     _start.dispose();
     _end.dispose();
     _date.dispose();
+    _customSubject.dispose();
     _exceptionStart.dispose();
     _exceptionEnd.dispose();
     _timeZone.dispose();
@@ -52,6 +55,9 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
   Widget build(
     BuildContext context,
   ) => BlocConsumer<TutorProfileCubit, TutorEditorState>(
+    listenWhen: (previous, current) =>
+        (current.success != null && current.success != previous.success) ||
+        (current.failure != null && current.failure != previous.failure),
     listener: (context, state) {
       final profile = state.profile;
       if (profile != null && !_initialized) {
@@ -65,6 +71,11 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(state.success!)));
+      }
+      if (state.failure != null && state.profile != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(state.failure!.message)));
       }
     },
     builder: (context, state) {
@@ -90,17 +101,23 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
         if (profile.subjectIds.isEmpty) 'Au moins une matière',
         if (state.slots.isEmpty) 'Au moins une disponibilité hebdomadaire',
       ];
-      return ListView(
+      final selectedCatalogSubjects = state.subjects
+          .where((subject) => profile.subjectIds.contains(subject.id))
+          .toList(growable: false);
+      final availableCatalogSubjects = state.subjects
+          .where((subject) => !profile.subjectIds.contains(subject.id))
+          .toList(growable: false);
+      final pageTheme = Theme.of(context).copyWith(
+        textTheme: Theme.of(context).textTheme.apply(fontSizeFactor: 0.94),
+      );
+      final content = ListView(
         padding: const EdgeInsets.all(AppSpacing.pageMargin),
         children: [
-          Text(
-            'Mon espace tuteur',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
+          Text('Mon espace tuteur', style: pageTheme.textTheme.titleLarge),
           const SizedBox(height: AppSpacing.xs),
           Text(
             'Tu restes aussi apprenant sur StudyBuddy.',
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: pageTheme.textTheme.bodyMedium,
           ),
           const SizedBox(height: AppSpacing.md),
           Card(
@@ -123,7 +140,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
                           : profile.status == TutorProfileStatus.active
                           ? 'Profil publié'
                           : 'Profil en brouillon',
-                      style: Theme.of(context).textTheme.titleMedium,
+                      style: pageTheme.textTheme.titleMedium,
                     ),
                   ),
                 ],
@@ -146,7 +163,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
             ),
           if (!isSuspended) ...[
             const SizedBox(height: AppSpacing.lg),
-            Text('Ton profil', style: Theme.of(context).textTheme.titleLarge),
+            Text('Ton profil', style: pageTheme.textTheme.titleMedium),
             const SizedBox(height: AppSpacing.sm),
             TextFormField(
               controller: _name,
@@ -193,48 +210,151 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
                     },
             ),
             const SizedBox(height: AppSpacing.sm),
-            OutlinedButton(
-              onPressed: state.saving
-                  ? null
-                  : () => cubit.saveProfile(
-                      displayName: _name.text,
-                      bio: _bio.text,
-                      studyLevel: _studyLevel,
-                    ),
-              child: const Text('Enregistrer mon profil'),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: state.saving
+                    ? null
+                    : () => cubit.saveProfile(
+                        displayName: _name.text,
+                        bio: _bio.text,
+                        studyLevel: _studyLevel,
+                      ),
+                icon: const Icon(Icons.save_outlined),
+                label: const Text('Enregistrer mon profil'),
+              ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            Text('Matières', style: Theme.of(context).textTheme.titleLarge),
+            Text('Matières', style: pageTheme.textTheme.titleMedium),
+            Text(
+              '${profile.subjectIds.length + profile.customSubjects.length}/5 matières sélectionnées',
+            ),
             if (state.subjects.isEmpty)
               const EmptyView(
                 message: 'Aucune matière disponible pour le moment.',
               )
+            else if (profile.subjectIds.length +
+                    profile.customSubjects.length >=
+                5)
+              const InputDecorator(
+                decoration: InputDecoration(
+                  labelText: 'Catalogue des matières',
+                ),
+                child: Text('Limite de cinq matières atteinte'),
+              )
             else
-              Wrap(
-                spacing: AppSpacing.xs,
-                runSpacing: AppSpacing.xs,
-                children: state.subjects
+              DropdownButtonFormField<String>(
+                key: ValueKey(
+                  'subject-selector-${profile.subjectIds.join('-')}',
+                ),
+                initialValue: null,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Catalogue des matières',
+                  hintText: 'Choisir une matière',
+                ),
+                items: availableCatalogSubjects
                     .map(
-                      (subject) => FilterChip(
-                        label: Text(subject.name),
-                        selected: profile.subjectIds.contains(subject.id),
-                        onSelected: state.saving
-                            ? null
-                            : (selected) {
-                                final ids = [...profile.subjectIds];
-                                selected
-                                    ? ids.add(subject.id)
-                                    : ids.remove(subject.id);
-                                cubit.saveSubjects(ids);
-                              },
+                      (subject) => DropdownMenuItem(
+                        value: subject.id,
+                        child: Text(
+                          subject.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     )
-                    .toList(),
+                    .toList(growable: false),
+                onChanged: state.saving || availableCatalogSubjects.isEmpty
+                    ? null
+                    : (subjectId) {
+                        if (subjectId == null) return;
+                        cubit.saveSubjects([
+                          ...profile.subjectIds,
+                          subjectId,
+                        ], customSubjects: profile.customSubjects);
+                      },
               ),
+            if (selectedCatalogSubjects.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: selectedCatalogSubjects
+                      .map(
+                        (subject) => InputChip(
+                          key: ValueKey('selected-subject-${subject.id}'),
+                          label: Text(subject.name),
+                          onDeleted: state.saving
+                              ? null
+                              : () => cubit.saveSubjects(
+                                  profile.subjectIds
+                                      .where((id) => id != subject.id)
+                                      .toList(),
+                                  customSubjects: profile.customSubjects,
+                                ),
+                        ),
+                      )
+                      .toList(growable: false),
+                ),
+              ),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                ...profile.customSubjects.map(
+                  (subject) => InputChip(
+                    label: Text(subject),
+                    onDeleted: state.saving
+                        ? null
+                        : () => cubit.saveSubjects(
+                            profile.subjectIds,
+                            customSubjects: profile.customSubjects
+                                .where((item) => item != subject)
+                                .toList(),
+                          ),
+                  ),
+                ),
+                FilterChip(
+                  label: const Text('Autres'),
+                  selected: _showCustomSubject,
+                  onSelected: (selected) =>
+                      setState(() => _showCustomSubject = selected),
+                ),
+              ],
+            ),
+            if (_showCustomSubject) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _customSubject,
+                      maxLength: 120,
+                      textInputAction: TextInputAction.done,
+                      decoration: const InputDecoration(
+                        labelText: 'Autre matière',
+                        hintText: 'Saisis le nom de la matière',
+                      ),
+                      onSubmitted: (_) => _addCustomSubject(profile, cubit),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  IconButton.filledTonal(
+                    tooltip: 'Ajouter la matière',
+                    onPressed: state.saving
+                        ? null
+                        : () => _addCustomSubject(profile, cubit),
+                    icon: const Icon(Icons.add),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: AppSpacing.lg),
             Text(
               'Disponibilités hebdomadaires',
-              style: Theme.of(context).textTheme.titleLarge,
+              style: pageTheme.textTheme.titleMedium,
             ),
             TextField(
               controller: _timeZone,
@@ -321,10 +441,7 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
               label: const Text('Ajouter un créneau'),
             ),
             const SizedBox(height: AppSpacing.lg),
-            Text(
-              'Exceptions de date',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            Text('Exceptions de date', style: pageTheme.textTheme.titleMedium),
             const Text(
               'Une exception bloque une partie de tes disponibilités. Elle ne crée jamais de créneau.',
             ),
@@ -397,13 +514,15 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
               label: const Text('Ajouter une exception'),
             ),
             const SizedBox(height: AppSpacing.lg),
-            Text('Preview', style: Theme.of(context).textTheme.titleLarge),
-            OutlinedButton.icon(
-              onPressed: state.saving
-                  ? null
-                  : () => _showPreview(profile, state),
-              icon: const Icon(Icons.visibility_outlined),
-              label: const Text('Preview'),
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton.icon(
+                onPressed: state.saving
+                    ? null
+                    : () => _showPreview(profile, state),
+                icon: const Icon(Icons.visibility_outlined),
+                label: const Text('Prévisualiser mon profil'),
+              ),
             ),
             if (missing.isNotEmpty)
               Card(
@@ -423,33 +542,45 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                 child: Text(
                   state.failure!.message,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  style: TextStyle(color: pageTheme.colorScheme.error),
                 ),
               ),
             if (state.failure?.fieldErrors.isNotEmpty ?? false)
               ...state.failure!.fieldErrors.entries.map(
                 (entry) => Text(
                   '${_fieldLabel(entry.key)} : ${entry.value}',
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  style: TextStyle(color: pageTheme.colorScheme.error),
                 ),
               ),
             if (profile.status == TutorProfileStatus.active)
-              OutlinedButton(
-                onPressed: state.saving ? null : cubit.unpublish,
-                child: const Text('Masquer mon profil'),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: state.saving ? null : cubit.unpublish,
+                  icon: const Icon(Icons.visibility_off_outlined),
+                  label: const Text('Masquer mon profil'),
+                ),
               )
             else
-              FilledButton(
-                onPressed: state.saving || missing.isNotEmpty
-                    ? null
-                    : () => _confirmPublish(cubit),
-                child: state.saving
-                    ? const CircularProgressIndicator()
-                    : const Text('Publier mon profil'),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: state.saving || missing.isNotEmpty
+                      ? null
+                      : () => _confirmPublish(cubit),
+                  icon: state.saving
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.publish_outlined),
+                  label: const Text('Publier mon profil'),
+                ),
               ),
           ],
         ],
       );
+      return _editorFrame(pageTheme, content);
     },
   );
 
@@ -647,6 +778,55 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
     }
   }
 
+  Future<void> _addCustomSubject(
+    OwnedTutorProfile profile,
+    TutorProfileCubit cubit,
+  ) async {
+    final name = _customSubject.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (name.isEmpty) {
+      _showSubjectMessage('Saisis le nom de la matière.');
+      return;
+    }
+    if (profile.subjectIds.length + profile.customSubjects.length >= 5) {
+      _showSubjectMessage('Tu peux sélectionner cinq matières au maximum.');
+      return;
+    }
+    final normalized = name.toLowerCase();
+    final duplicate = profile.customSubjects.any(
+      (item) =>
+          item.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase() ==
+          normalized,
+    );
+    final catalogMatch = context.read<TutorProfileCubit>().state.subjects.any(
+      (item) =>
+          item.name.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase() ==
+          normalized,
+    );
+    if (duplicate || catalogMatch) {
+      _showSubjectMessage(
+        catalogMatch
+            ? 'Cette matière existe déjà dans le catalogue. Sélectionne-la dans la liste.'
+            : 'Cette matière est déjà sélectionnée.',
+      );
+      return;
+    }
+    await cubit.saveSubjects(
+      profile.subjectIds,
+      customSubjects: [...profile.customSubjects, name],
+    );
+    if (cubit.state.failure != null) return;
+    if (mounted) {
+      _customSubject.clear();
+      setState(() => _showCustomSubject = false);
+    }
+  }
+
+  void _showSubjectMessage(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   static String _fieldLabel(String path) => switch (path) {
     'displayName' => 'Nom affiché',
     'bio' => 'Biographie',
@@ -655,6 +835,16 @@ class _TutorProfileEditorPageState extends State<TutorProfileEditorPage> {
     'universityId' => 'Université',
     _ => path,
   };
+
+  Widget _editorFrame(ThemeData theme, Widget child) => Theme(
+    data: theme,
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: child,
+      ),
+    ),
+  );
   static String _dayName(int day) => const [
     'Dimanche',
     'Lundi',

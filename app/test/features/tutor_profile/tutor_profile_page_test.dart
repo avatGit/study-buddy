@@ -7,6 +7,125 @@ import 'package:studybuddy_app/features/tutor_profile/presentation/tutor_profile
 import 'package:studybuddy_app/features/tutor_profile/presentation/tutor_profile_page.dart';
 
 void main() {
+  testWidgets('catalogue subjects are selected from a dropdown', (
+    tester,
+  ) async {
+    final repository = MockTutorProfileRepository();
+    final cubit = TutorProfileCubit(repository);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
+        ),
+        home: Scaffold(
+          body: BlocProvider.value(
+            value: cubit,
+            child: const TutorProfileEditorPage(displayName: 'Nikie'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final selector = find.byType(DropdownButtonFormField<String>);
+    await tester.scrollUntilVisible(
+      find.text('Catalogue des matières'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(selector, findsOneWidget);
+    expect(find.text('Physique'), findsNothing);
+    await tester.ensureVisible(selector);
+    await tester.pumpAndSettle();
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    expect(find.text('Physique'), findsOneWidget);
+    await tester.tap(find.text('Mathématiques').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('selected-subject-math')), findsOneWidget);
+    expect(cubit.state.profile!.subjectIds, contains('math'));
+    await cubit.close();
+  });
+
+  testWidgets('a failed custom subject save keeps the entry visible', (
+    tester,
+  ) async {
+    final cubit = TutorProfileCubit(_FailingSubjectRepository());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BlocProvider.value(
+            value: cubit,
+            child: const TutorProfileEditorPage(displayName: 'Nikie'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Autres'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Autres'));
+    await tester.pumpAndSettle();
+    final field = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.labelText == 'Autre matière',
+    );
+    await tester.enterText(field, 'Algorithmique avancée');
+    await tester.tap(find.byTooltip('Ajouter la matière'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<TextField>(field).controller!.text,
+      'Algorithmique avancée',
+    );
+    expect(find.text('Échec réseau pendant l’enregistrement'), findsOneWidget);
+    await cubit.close();
+  });
+
+  testWidgets('a custom subject is retained after a successful save', (
+    tester,
+  ) async {
+    final cubit = TutorProfileCubit(MockTutorProfileRepository());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BlocProvider.value(
+            value: cubit,
+            child: const TutorProfileEditorPage(displayName: 'Nikie'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Autres'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Autres'));
+    await tester.pumpAndSettle();
+    final field = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.labelText == 'Autre matière',
+    );
+    await tester.enterText(field, 'Algorithmique avancée');
+    await tester.tap(find.byTooltip('Ajouter la matière'));
+    await tester.pumpAndSettle();
+
+    expect(
+      cubit.state.profile!.customSubjects,
+      contains('Algorithmique avancée'),
+    );
+    expect(find.text('Algorithmique avancée'), findsOneWidget);
+    await cubit.close();
+  });
+
   testWidgets(
     'draft shows missing publication requirements and saved study level',
     (tester) async {
@@ -62,7 +181,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final previewButton = find.widgetWithText(OutlinedButton, 'Preview');
+    final previewButton = find.widgetWithText(
+      OutlinedButton,
+      'Prévisualiser mon profil',
+    );
     await tester.scrollUntilVisible(
       previewButton,
       300,
@@ -124,7 +246,10 @@ void main() {
       );
       await tester.enterText(nameField, 'Nom non enregistré');
       await tester.enterText(bioField, 'Biographie non enregistrée');
-      final previewButton = find.widgetWithText(OutlinedButton, 'Preview');
+      final previewButton = find.widgetWithText(
+        OutlinedButton,
+        'Prévisualiser mon profil',
+      );
       await tester.scrollUntilVisible(
         previewButton,
         300,
@@ -181,4 +306,12 @@ void main() {
     expect(find.text('Masquer mon profil'), findsNothing);
     await cubit.close();
   });
+}
+
+class _FailingSubjectRepository extends MockTutorProfileRepository {
+  @override
+  Future<OwnedTutorProfile> saveSubjects(
+    List<String> subjectIds, {
+    List<String> customSubjects = const [],
+  }) async => throw StateError('Échec réseau pendant l’enregistrement');
 }
