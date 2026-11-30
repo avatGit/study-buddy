@@ -243,11 +243,11 @@ class _SessionsPageState extends State<SessionsPage> {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           Text(
-            '${dateTimeInZone(request.startAt, request.timeZone)} – ${dateTimeInZone(request.endAt, request.timeZone)} · ${request.timeZone}',
+            '${_requestDateTime(request.startAt, request.timeZone)} – ${_requestDateTime(request.endAt, request.timeZone)} · ${request.timeZone}',
           ),
           if (request.counterStartAt != null)
             Text(
-              'Contre-proposition · ${dateTimeInZone(request.counterStartAt!, request.timeZone)} – ${dateTimeInZone(request.counterEndAt!, request.timeZone)} · ${request.timeZone}',
+              'Contre-proposition · ${_requestDateTime(request.counterStartAt!, request.timeZone)} – ${_requestDateTime(request.counterEndAt!, request.timeZone)} · ${request.timeZone}',
             ),
           Wrap(
             spacing: 8,
@@ -315,11 +315,11 @@ class _SessionsPageState extends State<SessionsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '${dateTimeInZone(request.startAt, request.timeZone)} – ${dateTimeInZone(request.endAt, request.timeZone)} · ${request.timeZone}',
+            '${_requestDateTime(request.startAt, request.timeZone)} – ${_requestDateTime(request.endAt, request.timeZone)} · ${request.timeZone}',
           ),
           if (request.counterStartAt != null)
             Text(
-              'Contre-proposition · ${dateTimeInZone(request.counterStartAt!, request.timeZone)} – ${dateTimeInZone(request.counterEndAt!, request.timeZone)} · ${request.timeZone}',
+              'Contre-proposition · ${_requestDateTime(request.counterStartAt!, request.timeZone)} – ${_requestDateTime(request.counterEndAt!, request.timeZone)} · ${request.timeZone}',
             ),
         ],
       ),
@@ -410,6 +410,16 @@ class _SessionsPageState extends State<SessionsPage> {
   String _sessionDate(SessionRecord session) {
     final date = dateTimeInZone(session.startAt, session.timeZone);
     return '${(date.year % 100).toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}';
+  }
+
+  String _requestDateTime(DateTime instant, String timeZone) {
+    final local = dateTimeInZone(instant, timeZone);
+    final date = '${(local.year % 100).toString().padLeft(2, '0')}/'
+        '${local.month.toString().padLeft(2, '0')}/'
+        '${local.day.toString().padLeft(2, '0')}';
+    final time = '${local.hour.toString().padLeft(2, '0')}:'
+        '${local.minute.toString().padLeft(2, '0')}';
+    return '$date · $time';
   }
 
   String _sessionTime(SessionRecord session) {
