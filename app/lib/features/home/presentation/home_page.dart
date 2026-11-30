@@ -8,7 +8,6 @@ import '../../../core/theme/app_spacing.dart';
 import '../../tutor_profile/domain/tutor_profile_repository.dart';
 import '../../tutor_search/domain/tutor.dart';
 import '../../tutor_search/domain/tutor_search_repository.dart';
-import '../../tutor_search/presentation/tutor_card_tile.dart';
 import 'home_cubit.dart';
 
 class LearnerHomePage extends StatefulWidget {
@@ -82,16 +81,9 @@ class _LearnerHomeContent extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             const _UpcomingSessionsBlock(),
             const SizedBox(height: AppSpacing.lg),
-            _sectionHeading(
-              context,
-              'Tuteurs à découvrir',
-              action: TextButton(
-                onPressed: () => context.go('/search'),
-                child: const Text('Voir tout'),
-              ),
-            ),
+            _sectionHeading(context, 'Découvrir des tuteurs'),
             const SizedBox(height: AppSpacing.sm),
-            _tutorsSection(context, state, cubit),
+            _tutorDiscoveryCard(context),
             const SizedBox(height: AppSpacing.lg),
             _tutorProfileCard(context, state, cubit),
           ],
@@ -203,54 +195,7 @@ class _LearnerHomeContent extends StatelessWidget {
             .toList(growable: false),
       );
 
-  Widget _tutorsSection(
-    BuildContext context,
-    HomeState state,
-    HomeCubit cubit,
-  ) {
-    final resource = state.tutors;
-    if (resource.failure != null && !resource.loaded) {
-      return _retryCard(resource.failure!.message, cubit.loadTutors);
-    }
-    if (resource.loading && !resource.loaded) {
-      return const _SectionLoading(label: 'Chargement des tuteurs…');
-    }
-    final tutors = resource.data ?? const <TutorCard>[];
-    if (resource.failure != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _retryCard(resource.failure!.message, cubit.loadTutors),
-          if (tutors.isNotEmpty) ..._tutorCards(context, state, tutors),
-        ],
-      );
-    }
-    if (tutors.isEmpty) {
-      return _emptyTutors(context);
-    }
-    return Column(
-      children: _tutorCards(context, state, tutors.take(2).toList()),
-    );
-  }
-
-  List<Widget> _tutorCards(
-    BuildContext context,
-    HomeState state,
-    List<TutorCard> tutors,
-  ) => tutors
-      .map(
-        (tutor) => Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-          child: TutorCardTile(
-            tutor: tutor,
-            universities: state.universities.data ?? const [],
-            onTap: () => context.push('/search/tutors/${tutor.id}'),
-          ),
-        ),
-      )
-      .toList(growable: false);
-
-  Widget _emptyTutors(BuildContext context) => Card(
+  Widget _tutorDiscoveryCard(BuildContext context) => Card(
     clipBehavior: Clip.antiAlias,
     child: Semantics(
       button: true,
@@ -381,28 +326,6 @@ class _UpcomingSessionsBlock extends StatelessWidget {
             const Icon(Icons.chevron_right),
           ],
         ),
-      ),
-    ),
-  );
-}
-
-class _SectionLoading extends StatelessWidget {
-  const _SectionLoading({required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Row(
-        children: [
-          const SizedBox.square(
-            dimension: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Text(label),
-        ],
       ),
     ),
   );

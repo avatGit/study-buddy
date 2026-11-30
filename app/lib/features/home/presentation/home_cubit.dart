@@ -31,7 +31,6 @@ class HomeResource<T> {
 class HomeState {
   const HomeState({
     this.subjects = const HomeResource<List<SubjectOption>>(loading: true),
-    this.tutors = const HomeResource<List<TutorCard>>(loading: true),
     this.universities = const HomeResource<List<UniversityOption>>(
       loading: true,
     ),
@@ -39,18 +38,15 @@ class HomeState {
   });
 
   final HomeResource<List<SubjectOption>> subjects;
-  final HomeResource<List<TutorCard>> tutors;
   final HomeResource<List<UniversityOption>> universities;
   final HomeResource<OwnedTutorProfile?> ownedProfile;
 
   HomeState copyWith({
     HomeResource<List<SubjectOption>>? subjects,
-    HomeResource<List<TutorCard>>? tutors,
     HomeResource<List<UniversityOption>>? universities,
     HomeResource<OwnedTutorProfile?>? ownedProfile,
   }) => HomeState(
     subjects: subjects ?? this.subjects,
-    tutors: tutors ?? this.tutors,
     universities: universities ?? this.universities,
     ownedProfile: ownedProfile ?? this.ownedProfile,
   );
@@ -71,7 +67,6 @@ class HomeCubit extends Cubit<HomeState> {
 
   Future<void> load() async {
     await loadSubjects();
-    await loadTutors();
     await loadUniversity();
     await loadOwnedProfile();
   }
@@ -92,26 +87,6 @@ class HomeCubit extends Cubit<HomeState> {
           subjects: HomeResource.error(
             _failure(error, 'Impossible de charger les matières.'),
             data: state.subjects.data,
-          ),
-        ),
-      );
-    }
-  }
-
-  Future<void> loadTutors() async {
-    emit(state.copyWith(tutors: HomeResource.pending(data: state.tutors.data)));
-    try {
-      final page = await _searchRepository.searchTutors(
-        page: 1,
-        filters: const TutorSearchFilters(),
-      );
-      emit(state.copyWith(tutors: HomeResource.success(page.items)));
-    } catch (error) {
-      emit(
-        state.copyWith(
-          tutors: HomeResource.error(
-            _failure(error, 'Impossible de charger les tuteurs.'),
-            data: state.tutors.data,
           ),
         ),
       );

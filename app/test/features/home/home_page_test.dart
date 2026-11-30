@@ -9,7 +9,7 @@ import 'package:studybuddy_app/features/tutor_search/domain/tutor.dart';
 import 'package:studybuddy_app/features/tutor_search/domain/tutor_search_repository.dart';
 
 void main() {
-  testWidgets('renders learner home sections and reuses tutor cards', (
+  testWidgets('shows tutor discovery banner instead of tutor cards on home', (
     tester,
   ) async {
     final router = _router(
@@ -24,15 +24,13 @@ void main() {
     expect(find.text('Bonjour, Nikie'), findsOneWidget);
     expect(find.text('Mes prochaines séances'), findsOneWidget);
     expect(find.text('Voir mes rendez-vous'), findsOneWidget);
-    expect(find.text('Tuteurs à découvrir'), findsOneWidget);
+    expect(find.text('Découvrir des tuteurs'), findsOneWidget);
     expect(find.text('Mathématiques'), findsWidgets);
-    await tester.scrollUntilVisible(
-      find.text('Maya Lin'),
-      250,
-      scrollable: find.byType(Scrollable).first,
+    expect(find.text('Maya Lin'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('tutor-discovery-banner')),
+      findsOneWidget,
     );
-    expect(find.text('Maya Lin'), findsOneWidget);
-    expect(find.text('Niveau d’étude : Non renseigné'), findsWidgets);
     await tester.scrollUntilVisible(
       find.text('Devenir tuteur'),
       250,
