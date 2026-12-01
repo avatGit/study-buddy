@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import { ApiError } from '../../common/api-error.js';
+import { getNotificationPushDispatcher } from '../../common/notification-push.js';
 import {
   counterProposalSchema,
   createSessionRequestSchema,
@@ -24,7 +25,11 @@ const claimsOf = (req: Parameters<RequestHandler>[0]) => {
 
 export const postSessionRequest: RequestHandler = async (req, res) => {
   const input = createSessionRequestSchema.parse(req.body);
-  const result = await createSessionRequest(claimsOf(req), input);
+  const result = await createSessionRequest(
+    claimsOf(req),
+    input,
+    getNotificationPushDispatcher(req),
+  );
   res.status(201).json(result);
 };
 
@@ -42,26 +47,43 @@ export const getSessionRequest: RequestHandler = async (req, res) => {
 
 export const postAcceptSessionRequest: RequestHandler = async (req, res) => {
   const id = sessionRequestIdSchema.parse(req.params.id);
-  const result = await acceptSessionRequest(claimsOf(req), id);
+  const result = await acceptSessionRequest(
+    claimsOf(req),
+    id,
+    getNotificationPushDispatcher(req),
+  );
   res.status(201).json(result);
 };
 
 export const postRejectSessionRequest: RequestHandler = async (req, res) => {
   const id = sessionRequestIdSchema.parse(req.params.id);
-  const result = await rejectSessionRequest(claimsOf(req), id);
+  const result = await rejectSessionRequest(
+    claimsOf(req),
+    id,
+    getNotificationPushDispatcher(req),
+  );
   res.status(200).json(result);
 };
 
 export const postCounterProposal: RequestHandler = async (req, res) => {
   const id = sessionRequestIdSchema.parse(req.params.id);
   const input = counterProposalSchema.parse(req.body);
-  const result = await counterProposeSessionRequest(claimsOf(req), id, input);
+  const result = await counterProposeSessionRequest(
+    claimsOf(req),
+    id,
+    input,
+    getNotificationPushDispatcher(req),
+  );
   res.status(200).json(result);
 };
 
 export const postAcceptCounterProposal: RequestHandler = async (req, res) => {
   const id = sessionRequestIdSchema.parse(req.params.id);
-  const result = await acceptCounterProposal(claimsOf(req), id);
+  const result = await acceptCounterProposal(
+    claimsOf(req),
+    id,
+    getNotificationPushDispatcher(req),
+  );
   res.status(201).json(result);
 };
 

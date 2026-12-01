@@ -50,7 +50,9 @@ String? authRedirect(AuthState auth, String location, {bool isWeb = kIsWeb}) {
         location == '/admin-web-required') {
       return '/admin';
     }
-    return location == '/admin' ? null : '/admin';
+    return location == '/admin' || location.startsWith('/admin/disputes/')
+        ? null
+        : '/admin';
   }
 
   if (location == '/' ||
@@ -83,6 +85,7 @@ GoRouter createAppRouter(
   TutorProfileRepository? tutorProfileRepository,
   AdminRepository? adminRepository,
   SessionTokens? tokens,
+  Future<bool> Function()? enablePushNotifications,
   bool? isWeb,
 }) {
   final refresh = refreshListenable ?? AuthRouterRefresh(cubit);
@@ -117,6 +120,16 @@ GoRouter createAppRouter(
         builder: (context, state) => admin == null
             ? const _AdminPortalUnavailablePage()
             : AdminPortalPage(repository: admin),
+      ),
+      GoRoute(
+        path: '/admin/disputes/:id',
+        builder: (context, state) => admin == null
+            ? const _AdminPortalUnavailablePage()
+            : AdminPortalPage(
+                key: ValueKey(state.pathParameters['id']),
+                repository: admin,
+                initialDisputeId: state.pathParameters['id'],
+              ),
       ),
       GoRoute(
         path: '/v2/:feature',
@@ -181,8 +194,10 @@ GoRouter createAppRouter(
       if (interactions != null)
         GoRoute(
           path: '/notifications',
-          builder: (context, state) =>
-              NotificationCenterPage(repository: interactions),
+          builder: (context, state) => NotificationCenterPage(
+            repository: interactions,
+            onEnablePushNotifications: enablePushNotifications,
+          ),
         ),
       if (interactions != null)
         GoRoute(

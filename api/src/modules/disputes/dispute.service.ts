@@ -5,7 +5,11 @@ import type { AuthClaims } from '../auth/auth.types.js';
 import { User } from '../auth/models/user.js';
 import { Session } from '../session-requests/models/session.js';
 import { TutorProfile } from '../tutors/models/tutor-profile.js';
-import { recordNotificationEvent } from '../notifications/notification.service.js';
+import {
+  dispatchNotificationsAfterCommit,
+  recordNotificationEvent,
+  type NotificationPushDispatcher,
+} from '../notifications/notification.service.js';
 import { serializeDispute, serializeSession } from '../sessions/session.service.js';
 import { Subject } from '../subjects/models/subject.js';
 import type { ListAdminDisputesQuery, ResolveDisputeInput } from './dispute.schemas.js';
@@ -133,15 +137,18 @@ export async function resolveAdminDispute(
   claims: AuthClaims,
   disputeId: string,
   input: ResolveDisputeInput,
+  pushDispatcher?: NotificationPushDispatcher,
 ): Promise<Record<string, unknown>> {
   assertAdmin(claims);
   if (!Types.ObjectId.isValid(disputeId)) throw notFound();
 
   let resolvedDispute: InstanceType<typeof Dispute> | null = null;
+  let notificationIds: Types.ObjectId[] = [];
   const mongoSession = await mongoose.startSession();
 
   try {
     await mongoSession.withTransaction(async () => {
+      notificationIds = [];
       const now = new Date();
       // Conditional atomic transition: only an OPEN dispute can be resolved.
       const updated = await Dispute.findOneAndUpdate(
@@ -195,7 +202,7 @@ export async function resolveAdminDispute(
         .session(mongoSession)
         .lean();
       if (!tutorProfile) throw notFound('Associated tutor profile not found.');
-      await recordNotificationEvent(
+      notificationIds = await recordNotificationEvent(
         [session.learnerId, tutorProfile.userId],
         'DISPUTE_RESOLVED',
         'DISPUTE',
@@ -211,6 +218,7 @@ export async function resolveAdminDispute(
   }
 
   if (!resolvedDispute) throw new Error('Dispute resolution completed without a document.');
+  await dispatchNotificationsAfterCommit(notificationIds, pushDispatcher);
   return serializeDispute(
     (resolvedDispute as InstanceType<typeof Dispute>).toObject() as Parameters<
       typeof serializeDispute

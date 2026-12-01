@@ -9,8 +9,14 @@ import '../../sessions/data/api_interactions_repository.dart';
 import '../../sessions/domain/interaction_models.dart';
 
 class NotificationCenterPage extends StatefulWidget {
-  const NotificationCenterPage({required this.repository, super.key});
+  const NotificationCenterPage({
+    required this.repository,
+    this.onEnablePushNotifications,
+    super.key,
+  });
+
   final ApiInteractionsRepository repository;
+  final Future<bool> Function()? onEnablePushNotifications;
 
   @override
   State<NotificationCenterPage> createState() => _NotificationsPageState();
@@ -20,6 +26,8 @@ class _NotificationsPageState extends State<NotificationCenterPage> {
   late final _bloc = NotificationsBloc(widget.repository)
     ..add(const LoadNotifications());
   bool? _filter;
+  bool _pushWorking = false;
+  bool _pushEnabled = false;
 
   @override
   void dispose() {
@@ -37,6 +45,35 @@ class _NotificationsPageState extends State<NotificationCenterPage> {
         child: ResponsiveContent(
           child: Column(
             children: [
+              if (widget.onEnablePushNotifications != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.sm,
+                    AppSpacing.sm,
+                    AppSpacing.sm,
+                    0,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: _pushWorking || _pushEnabled
+                          ? null
+                          : _enablePushNotifications,
+                      icon: _pushWorking
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.notifications_active_outlined),
+                      label: Text(
+                        _pushEnabled
+                            ? 'Notifications activées'
+                            : 'Activer les notifications push',
+                      ),
+                    ),
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.all(AppSpacing.sm),
                 child: Wrap(
@@ -124,6 +161,27 @@ class _NotificationsPageState extends State<NotificationCenterPage> {
       ),
     ),
   );
+
+  Future<void> _enablePushNotifications() async {
+    final enable = widget.onEnablePushNotifications;
+    if (enable == null) return;
+    setState(() => _pushWorking = true);
+    final enabled = await enable();
+    if (!mounted) return;
+    setState(() {
+      _pushWorking = false;
+      _pushEnabled = enabled;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          enabled
+              ? 'Les notifications push sont activées.'
+              : 'Impossible d’activer les notifications. La boîte de réception reste disponible.',
+        ),
+      ),
+    );
+  }
 
   String _title(String type) => switch (type) {
     'SESSION_REQUEST_CREATED' => 'Nouvelle demande de séance',

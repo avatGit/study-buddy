@@ -27,6 +27,7 @@ tags:
   - name: Sessions
   - name: Reviews
   - name: Notifications
+  - name: AndroidPush
   - name: AdminDisputes
   - name: AdminTutors
   - name: AdminReviews
@@ -1880,7 +1881,9 @@ paths:
         SESSION_REQUEST_COUNTER_PROPOSED -> learner; SESSION_COUNTER_PROPOSAL_ACCEPTED
         -> tutor; SESSION_CANCELLED -> other participant; DISPUTE_OPENED -> other
         participant and current administrators; DISPUTE_RESOLVED -> both participants.
-        No push, email, SMS, chat, or real-time delivery is implemented.
+        Android push is a best-effort supplement delivered through Firebase Cloud
+        Messaging. The in-app notification remains the source of truth. No Web or
+        iOS push, email, SMS, or chat delivery is implemented.
       security:
         - BearerAuth: []
       parameters:
@@ -1912,6 +1915,61 @@ paths:
                 total: 1
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/push-installations:
+    post:
+      tags: [AndroidPush]
+      operationId: registerAndroidPushInstallation
+      summary: Register the authenticated Android app installation
+      description: |
+        Registers a Firebase Installation ID (FID) for the verified user. A FID
+        is unique across accounts; registering the same installation after an
+        account switch atomically reassigns it to the current user. The FID is
+        accepted only in the JSON body and is never returned.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushInstallationRequest"
+            example:
+              fid: c000000000000000000000
+      responses:
+        "204":
+          description: The installation is registered for the authenticated user.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [AndroidPush]
+      operationId: removeAndroidPushInstallation
+      summary: Remove the authenticated user's Android app installation
+      description: |
+        Removes the FID only when it is currently associated with the verified
+        user. Repeated removal and removal by a different account are idempotent
+        and do not detach another user's installation. The FID is accepted only
+        in the JSON body and is never returned.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushInstallationRequest"
+      responses:
+        "204":
+          description: The installation is removed if owned by the authenticated user.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "422":
           $ref: "#/components/responses/ValidationError"
   /api/notifications/{id}/read:
@@ -2085,6 +2143,15 @@ components:
         createdAt:
           type: string
           format: date-time
+    PushInstallationRequest:
+      type: object
+      additionalProperties: false
+      required: [fid]
+      properties:
+        fid:
+          type: string
+          pattern: "^[cdef][A-Za-z0-9_-]{21}$"
+          description: Firebase Installation ID. Do not place it in a URL or log it.
     NotificationPage:
       allOf:
         - $ref: "#/components/schemas/PaginatedResponse"

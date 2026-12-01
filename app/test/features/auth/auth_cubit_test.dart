@@ -5,6 +5,7 @@ import 'package:studybuddy_app/features/auth/domain/auth_repository.dart';
 import 'package:studybuddy_app/features/auth/domain/study_user.dart';
 import 'package:studybuddy_app/features/auth/presentation/auth_cubit.dart';
 import 'package:studybuddy_app/features/auth/presentation/auth_state.dart';
+import 'package:studybuddy_app/features/notifications/domain/push_installation_repository.dart';
 
 class _Repository implements AuthRepository {
   _Repository({
@@ -12,12 +13,14 @@ class _Repository implements AuthRepository {
     this.loginFailure,
     this.logoutFailure,
     this.passwordFailure,
+    this.callOrder,
   });
 
   final StudyUser? loginResult;
   final AppFailure? loginFailure;
   final Object? logoutFailure;
   final AppFailure? passwordFailure;
+  final List<String>? callOrder;
 
   @override
   Future<StudyUser> login({
@@ -73,6 +76,7 @@ class _Repository implements AuthRepository {
 
   @override
   Future<void> logout() async {
+    callOrder?.add('logout');
     if (logoutFailure case final failure?) throw failure;
   }
 
@@ -254,4 +258,32 @@ void main() {
       ),
     ],
   );
+
+  test(
+    'detaches the Android installation before clearing the auth session',
+    () async {
+      final order = <String>[];
+      final cubit = AuthCubit(
+        _Repository(loginResult: user, callOrder: order),
+        pushSessionLifecycle: _PushLifecycle(order),
+      );
+
+      await cubit.logout();
+
+      expect(order, ['detach', 'logout']);
+      await cubit.close();
+    },
+  );
+}
+
+class _PushLifecycle implements PushSessionLifecycle {
+  _PushLifecycle(this._callOrder);
+
+  final List<String> _callOrder;
+
+  @override
+  Future<bool> unregisterCurrentInstallation() async {
+    _callOrder.add('detach');
+    return true;
+  }
 }

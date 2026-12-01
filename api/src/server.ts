@@ -2,6 +2,7 @@ import { createApp } from './app.js';
 import { logger } from './common/logger.js';
 import { connectDatabase } from './config/database.js';
 import { loadEnvironment } from './config/env.js';
+import { createFirebasePushSender } from './config/firebase-messaging.js';
 import { createServer, type Server } from 'node:http';
 import mongoose from 'mongoose';
 
@@ -10,7 +11,17 @@ async function startServer(): Promise<void> {
     const config = loadEnvironment();
     await connectDatabase(config.MONGODB_URI);
 
-    const server = await listen(createApp(config), config.PORT);
+    const pushSender = config.FIREBASE_SERVICE_ACCOUNT_PATH
+      ? createFirebasePushSender(config.FIREBASE_SERVICE_ACCOUNT_PATH)
+      : undefined;
+    if (!pushSender) {
+      logger.warn(
+        'Firebase push delivery is disabled because FIREBASE_SERVICE_ACCOUNT_PATH is not configured.',
+      );
+    }
+
+    const app = createApp(config, pushSender ? { pushSender } : {});
+    const server = await listen(app, config.PORT);
     logger.info({ port: config.PORT }, 'StudyBuddy API is listening');
 
     const shutdown = (signal: NodeJS.Signals): void => {

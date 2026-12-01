@@ -1,16 +1,22 @@
+import 'dart:developer' as developer;
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dio/dio.dart';
 
 import '../../../core/errors/app_failure.dart';
 import '../../../core/errors/failure_mapper.dart';
+import '../../notifications/domain/push_installation_repository.dart';
 import '../domain/auth_repository.dart';
 import '../domain/study_user.dart';
 import 'auth_state.dart';
 
 class AuthCubit extends Cubit<AuthState> {
-  AuthCubit(this._repository) : super(const AuthState.restoring());
+  AuthCubit(this._repository, {PushSessionLifecycle? pushSessionLifecycle})
+    : _pushSessionLifecycle = pushSessionLifecycle,
+      super(const AuthState.restoring());
 
   final AuthRepository _repository;
+  final PushSessionLifecycle? _pushSessionLifecycle;
 
   Future<List<UniversityOption>> universities() => _repository.universities();
 
@@ -220,6 +226,19 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> logout() async {
     final user = state.user;
     emit(AuthState(status: AuthStatus.loggingOut, user: user));
+    try {
+      final detached = await _pushSessionLifecycle
+          ?.unregisterCurrentInstallation();
+      if (detached == false) {
+        developer.log(
+          'Android push registration could not be removed at logout.',
+        );
+      }
+    } catch (_) {
+      developer.log(
+        'Android push registration could not be removed at logout.',
+      );
+    }
     try {
       await _repository.logout();
     } catch (_) {

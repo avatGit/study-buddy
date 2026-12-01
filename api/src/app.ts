@@ -14,6 +14,9 @@ import {
 import { createReviewRouter } from "./modules/reviews/review.routes.js";
 import { createAdminReviewRouter } from "./modules/reviews/admin-review.routes.js";
 import { createNotificationRouter } from "./modules/notifications/notification.routes.js";
+import { createNotificationPushDispatcher } from "./modules/notifications/notification.service.js";
+import { createPushInstallationRouter } from "./modules/notifications/push-installation.routes.js";
+import type { PushMessageSender } from "./modules/notifications/push-sender.js";
 import { createSessionRequestRouter } from "./modules/session-requests/session-request.routes.js";
 import { createSessionRouter } from "./modules/sessions/session.routes.js";
 import { createSubjectRouter } from "./modules/subjects/subject.routes.js";
@@ -25,9 +28,17 @@ import type { AvatarStorage } from "./modules/users/avatar-storage.js";
 
 export function createApp(
   config: Environment,
-  adapters: { avatarStorage?: AvatarStorage | null } = {},
+  adapters: {
+    avatarStorage?: AvatarStorage | null;
+    pushSender?: PushMessageSender;
+  } = {},
 ): Express {
   const app = express();
+  if (adapters.pushSender) {
+    app.locals.notificationPushDispatcher = createNotificationPushDispatcher(
+      adapters.pushSender,
+    );
+  }
   app.disable("x-powered-by");
   app.use(requestLogger);
   app.use(helmet());
@@ -55,6 +66,7 @@ export function createApp(
   app.use("/api", createReviewRouter(config));
   app.use("/api/admin/reviews", createAdminReviewRouter(config));
   app.use("/api/notifications", createNotificationRouter(config));
+  app.use("/api/push-installations", createPushInstallationRouter(config));
   app.use("/api/session-requests", createSessionRequestRouter(config));
   app.use("/api/sessions", createSessionRouter(config));
   app.use("/api/disputes", createParticipantDisputeRouter(config));
