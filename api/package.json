@@ -10,6 +10,7 @@
     "seed:demo": "node --env-file=.env --import tsx src/scripts/seed-demo.ts",
     "seed:demo:reset": "node --env-file=.env --import tsx src/scripts/seed-demo.ts --reset",
     "seed:subjects": "node --env-file=.env --import tsx src/scripts/seed-subjects.ts",
+    "admin:create": "node --env-file=.env --import tsx src/scripts/create-admin.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run --testTimeout=15000"
