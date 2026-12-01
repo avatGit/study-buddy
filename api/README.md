@@ -70,6 +70,22 @@ npm run seed:demo:reset
 
 Seeding is idempotent and updates only its reserved record IDs. The explicit reset command removes only those IDs and never drops collections or deletes unrelated records. Keep the configured demo emails stable; if you need different emails, reset the demo records first, update `.env`, then seed again. The dated exception is set one week in the future so it remains valid when seeding later.
 
+## Provision the first Atlas administrator
+
+The demo seed's ADMIN account is restricted to the local `studybuddy_demo` database and must not be used for deployment. To create the first administrator in the Atlas database used by the deployed API:
+
+1. On your computer, configure `api/.env` with the same `MONGODB_URI` used by the deployed API. Compare the cluster host and database name against Render's private environment settings and the Atlas cluster/database you intend to use. Do not copy the URI into chat or a command argument.
+2. Ensure the Atlas database user can read and write the target database. Grant no broader role than required. If Atlas network access blocks the connection, temporarily allow only your current public IP and remove that access when provisioning is complete; do not use `0.0.0.0/0`.
+3. From the `api/` directory, run:
+
+   ```powershell
+   npm run admin:create -- --target atlas
+   ```
+
+The command accepts only an Atlas SRV URI (`mongodb+srv://…mongodb.net/<database>`), prints only its cluster host and database name, and requires the exact phrase `CREATE ADMIN IN ATLAS` before connecting. It then asks for the email and a password entered without echo. The email and password are never printed. It uses the normal login email/password validation and Argon2id password hashing, creates a new ADMIN account only, and refuses an existing email or any database that already contains an administrator. The command does not create sessions, alter existing users, or expose a public registration path.
+
+Public registration remains unable to assign ADMIN: the server always creates `USER` accounts. Admin API controllers/services continue to check the verified ADMIN role server-side. After provisioning, sign in again through the deployed API so it issues an access token containing the ADMIN role. Existing tokens retain their role claim until renewed.
+
 ## Checks
 
 ```powershell
