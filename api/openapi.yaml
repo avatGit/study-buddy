@@ -28,6 +28,8 @@ tags:
   - name: Reviews
   - name: Notifications
   - name: AdminDisputes
+  - name: AdminTutors
+  - name: AdminReviews
 security: []
 paths:
   /health:
@@ -1703,6 +1705,164 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/ValidationError"
+  /api/admin/tutors/{id}/suspend:
+    post:
+      tags: [AdminTutors]
+      operationId: suspendTutorProfile
+      summary: Suspend an active tutor profile
+      description: |
+        ADMIN only. Only an ACTIVE profile can be suspended; DRAFT profiles are
+        already private. The reason and authenticated administrator ID/time are
+        appended to the profile's moderation history. The profile becomes
+        undiscoverable and cannot receive new requests; existing sessions remain
+        available to their participants. Repeating or applying this operation to
+        a non-ACTIVE profile returns 409 INVALID_STATE_TRANSITION.
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuspendTutorProfileRequest"
+      responses:
+        "200":
+          description: Suspended profile and its administrative moderation history.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTutorModerationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/admin/tutors/{id}/restore:
+    post:
+      tags: [AdminTutors]
+      operationId: restoreTutorProfile
+      summary: Restore a suspended tutor profile to ACTIVE
+      description: |
+        ADMIN only. Publication requirements are rechecked transactionally:
+        non-empty biography, active in-scope subject associations, and at least
+        one recurring availability. If any requirement is missing, return
+        422 VALIDATION_ERROR and retain SUSPENDED. A non-suspended profile returns
+        409 INVALID_STATE_TRANSITION. The administrator and time are recorded.
+        This operation accepts no request body.
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "200":
+          description: Restored profile and its administrative moderation history.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTutorModerationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/admin/reviews/{id}/hide:
+    post:
+      tags: [AdminReviews]
+      operationId: hideReview
+      summary: Hide a review and recompute tutor ratings
+      description: |
+        ADMIN only. A non-empty moderation reason is required and is stored with
+        the authenticated administrator and timestamp. The review is removed from
+        public review pages and from tutor rating aggregates in the same MongoDB
+        transaction. Re-hiding a hidden review returns 409 INVALID_STATE_TRANSITION.
+        The response contains no learner/account identifiers.
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HideReviewRequest"
+      responses:
+        "200":
+          description: Updated review moderation state and administrative audit history.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminReviewModerationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/admin/reviews/{id}/restore:
+    post:
+      tags: [AdminReviews]
+      operationId: restoreReview
+      summary: Restore a hidden review and recompute tutor ratings
+      description: |
+        ADMIN only. The previously recorded moderation reason is retained in
+        audit history. The review is returned to public visibility and its rating
+        is included in aggregates in the same transaction. A review that is not
+        hidden returns 409 INVALID_STATE_TRANSITION. This operation accepts no
+        request body. The response contains no learner/account identifiers.
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "200":
+          description: Updated review moderation state and administrative audit history.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminReviewModerationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/notifications:
     get:
       tags: [Notifications]
@@ -2745,6 +2905,112 @@ components:
                       type: string
                     code:
                       type: string
+    SuspendTutorProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Trimmed moderation rationale; required to suspend.
+    AdminTutorModerationEvent:
+      type: object
+      additionalProperties: false
+      required: [action, administratorId, occurredAt]
+      properties:
+        action:
+          type: string
+          enum: [SUSPENDED, RESTORED]
+        administratorId:
+          $ref: "#/components/schemas/ObjectId"
+        reason:
+          type: string
+          maxLength: 2000
+        occurredAt:
+          type: string
+          format: date-time
+    AdminTutorModerationResponse:
+      type: object
+      additionalProperties: false
+      required: [id, status, moderationHistory]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        status:
+          type: string
+          enum: [ACTIVE, SUSPENDED]
+        moderationHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminTutorModerationEvent"
+    HideReviewRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Trimmed reason for hiding the review.
+    AdminReviewModerationEvent:
+      type: object
+      additionalProperties: false
+      required: [action, administratorId, occurredAt]
+      properties:
+        action:
+          type: string
+          enum: [HIDDEN, RESTORED]
+        administratorId:
+          $ref: "#/components/schemas/ObjectId"
+        reason:
+          type: string
+          maxLength: 2000
+        occurredAt:
+          type: string
+          format: date-time
+    AdminReviewModerationResponse:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          rating,
+          isHidden,
+          moderationReason,
+          moderatedBy,
+          moderatedAt,
+          moderationHistory,
+        ]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        isHidden:
+          type: boolean
+        moderationReason:
+          oneOf:
+            - type: string
+              maxLength: 2000
+            - type: "null"
+        moderatedBy:
+          oneOf:
+            - $ref: "#/components/schemas/ObjectId"
+            - type: "null"
+        moderatedAt:
+          oneOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        moderationHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminReviewModerationEvent"
   responses:
     MalformedRequest:
       description: Malformed JSON or another malformed request body.
