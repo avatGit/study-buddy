@@ -53,4 +53,4 @@ This file records decisions confirmed by the team for StudyBuddy V1. Proposals t
 
 ## Scope boundary
 
-- The administrator Flutter dashboard is not part of the student app. The implemented admin dispute API is available to ADMIN accounts; tutor moderation endpoints remain planned.
+- The administrator Flutter dashboard is not part of the student app. The admin dispute, tutor moderation, and review moderation APIs are available to ADMIN accounts.

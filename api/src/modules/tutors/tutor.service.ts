@@ -3,7 +3,10 @@ import { ApiError } from "../../common/api-error.js";
 import type { AuthClaims } from "../auth/auth.types.js";
 import { User } from "../auth/models/user.js";
 import { RecurringAvailability } from "../availability/models/recurring-availability.js";
-import { Subject, normalizeSubjectNameValue } from "../subjects/models/subject.js";
+import {
+  Subject,
+  normalizeSubjectNameValue,
+} from "../subjects/models/subject.js";
 import { University } from "../universities/models/university.js";
 import type {
   AvailabilityInput,
@@ -354,6 +357,116 @@ export async function unpublishOwnProfile(
   return response;
 }
 
+export async function suspendTutorProfileAsAdmin(
+  claims: AuthClaims,
+  profileId: string,
+  reason: string,
+): Promise<Record<string, unknown>> {
+  assertAdmin(claims);
+  const session = await mongoose.startSession();
+  let response: Record<string, unknown> | undefined;
+  try {
+    await session.withTransaction(async () => {
+      const profile = await TutorProfile.findById(profileId).session(session);
+      if (!profile) throw profileNotFound();
+      if (profile.status !== "ACTIVE") {
+        throw new ApiError(
+          409,
+          "INVALID_STATE_TRANSITION",
+          "Only an active tutor profile can be suspended.",
+        );
+      }
+
+      profile.status = "SUSPENDED";
+      profile.moderationHistory.push({
+        action: "SUSPENDED",
+        administratorId: new Types.ObjectId(claims.sub),
+        reason,
+        occurredAt: new Date(),
+      });
+      await profile.save({ session });
+      response = adminTutorProfileResponse(profile);
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  if (!response)
+    throw new Error("Tutor suspension completed without a response.");
+  return response;
+}
+
+export async function restoreTutorProfileAsAdmin(
+  claims: AuthClaims,
+  profileId: string,
+): Promise<Record<string, unknown>> {
+  assertAdmin(claims);
+  const session = await mongoose.startSession();
+  let response: Record<string, unknown> | undefined;
+  try {
+    await session.withTransaction(async () => {
+      const profile = await TutorProfile.findById(profileId).session(session);
+      if (!profile) throw profileNotFound();
+      if (profile.status !== "SUSPENDED") {
+        throw new ApiError(
+          409,
+          "INVALID_STATE_TRANSITION",
+          "Only a suspended tutor profile can be restored.",
+        );
+      }
+
+      const user = await User.findById(profile.userId)
+        .select("universityId")
+        .session(session);
+      if (!user) throw profileNotFound();
+      if (profile.bio.trim().length === 0) {
+        throw validationError(
+          "bio",
+          "A non-empty biography is required to restore.",
+        );
+      }
+      if (
+        profile.subjectIds.length === 0 ||
+        !(await areSubjectsInScope(
+          profile.subjectIds,
+          user.universityId,
+          session,
+        ))
+      ) {
+        throw validationError(
+          "subjectIds",
+          "At least one active in-scope subject is required to restore.",
+        );
+      }
+      if (
+        !(await RecurringAvailability.exists({
+          tutorProfileId: profile._id,
+        }).session(session))
+      ) {
+        throw validationError(
+          "availabilities",
+          "At least one recurring availability is required to restore.",
+        );
+      }
+
+      profile.status = "ACTIVE";
+      profile.moderationHistory.push({
+        action: "RESTORED",
+        administratorId: new Types.ObjectId(claims.sub),
+        occurredAt: new Date(),
+      });
+      await profile.save({ session });
+      response = adminTutorProfileResponse(profile);
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  if (!response)
+    throw new Error("Tutor restoration completed without a response.");
+  return response;
+}
+
 export async function getPublicTutorProfile(
   viewerClaims: AuthClaims,
   profileId: string,
@@ -364,10 +477,7 @@ export async function getPublicTutorProfile(
     ownerUniversityId,
     ownerAvatarPublicId,
     ownerAvatarVersion,
-  } = await findPublishedTutorProfile(
-    viewerClaims,
-    profileId,
-  );
+  } = await findPublishedTutorProfile(viewerClaims, profileId);
 
   const [subjects, availabilities] = await Promise.all([
     Subject.find({
@@ -566,6 +676,27 @@ function ownProfileResponse(
     ...(profile.createdAt ? { createdAt: profile.createdAt } : {}),
     ...(profile.updatedAt ? { updatedAt: profile.updatedAt } : {}),
   };
+}
+
+function adminTutorProfileResponse(
+  profile: InstanceType<typeof TutorProfile>,
+): Record<string, unknown> {
+  return {
+    id: profile._id.toString(),
+    status: profile.status,
+    moderationHistory: profile.moderationHistory.map((event) => ({
+      action: event.action,
+      administratorId: event.administratorId.toString(),
+      ...(event.reason ? { reason: event.reason } : {}),
+      occurredAt: event.occurredAt.toISOString(),
+    })),
+  };
+}
+
+function assertAdmin(claims: AuthClaims): void {
+  if (claims.role !== "ADMIN") {
+    throw new ApiError(403, "FORBIDDEN", "Administrator access is required.");
+  }
 }
 
 function availabilityResponse(availability: {
