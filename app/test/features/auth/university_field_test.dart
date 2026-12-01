@@ -105,18 +105,26 @@ void main() {
     expect(repository.requests, hasLength(2));
     expect(find.text('Chargement des universités…'), findsOneWidget);
 
+    const universityName =
+        'Université de recherche spécialisée en technologies et sciences appliquées';
     repository.requests[1].complete(const [
-      UniversityOption(
-        id: '670000000000000000000001',
-        name: 'Université de test',
-      ),
+      UniversityOption(id: '670000000000000000000001', name: universityName),
     ]);
     await tester.pumpAndSettle();
+    tester.view
+      ..physicalSize = const Size(360, 640)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpAndSettle();
+
     final dropdown = find.byType(DropdownButtonFormField<String>);
     expect(dropdown, findsOneWidget);
     await tester.ensureVisible(dropdown);
     await tester.tap(dropdown);
     await tester.pumpAndSettle();
-    expect(find.text('Université de test'), findsOneWidget);
+    await tester.tap(find.text(universityName).last);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

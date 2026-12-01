@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,9 +23,14 @@ const _muted = Color(0xFF94A3B8);
 const _accent = Color(0xFF60A5FA);
 
 class AdminPortalPage extends StatelessWidget {
-  const AdminPortalPage({required this.repository, super.key});
+  const AdminPortalPage({
+    required this.repository,
+    this.initialDisputeId,
+    super.key,
+  });
 
   final AdminRepository repository;
+  final String? initialDisputeId;
 
   @override
   Widget build(BuildContext context) => MultiBlocProvider(
@@ -31,7 +38,9 @@ class AdminPortalPage extends StatelessWidget {
       BlocProvider(create: (_) => AdminDisputesCubit(repository)),
       BlocProvider(create: (_) => AdminModerationCubit(repository)),
     ],
-    child: const _AdminTheme(child: _AdminPortalShell()),
+    child: _AdminTheme(
+      child: _AdminPortalShell(initialDisputeId: initialDisputeId),
+    ),
   );
 }
 
@@ -88,7 +97,9 @@ class _AdminTheme extends StatelessWidget {
 }
 
 class _AdminPortalShell extends StatefulWidget {
-  const _AdminPortalShell();
+  const _AdminPortalShell({this.initialDisputeId});
+
+  final String? initialDisputeId;
 
   @override
   State<_AdminPortalShell> createState() => _AdminPortalShellState();
@@ -96,6 +107,24 @@ class _AdminPortalShell extends StatefulWidget {
 
 class _AdminPortalShellState extends State<_AdminPortalShell> {
   _AdminSection _section = _AdminSection.overview;
+
+  @override
+  void initState() {
+    super.initState();
+    final disputeId = widget.initialDisputeId;
+    if (disputeId != null) {
+      _section = _AdminSection.disputes;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_openInitialDispute(disputeId));
+      });
+    }
+  }
+
+  Future<void> _openInitialDispute(String disputeId) async {
+    final disputes = context.read<AdminDisputesCubit>();
+    await disputes.load();
+    await disputes.select(disputeId);
+  }
 
   String get _title => switch (_section) {
     _AdminSection.overview => 'Administration',

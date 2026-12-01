@@ -20,7 +20,11 @@ import type {
 } from './session-request.schemas.js';
 import { SessionRequest, type SessionRequestStatus } from './models/session-request.js';
 import { Session } from './models/session.js';
-import { recordNotificationEvent } from '../notifications/notification.service.js';
+import {
+  dispatchNotificationsAfterCommit,
+  recordNotificationEvent,
+  type NotificationPushDispatcher,
+} from '../notifications/notification.service.js';
 
 // ---------------------------------------------------------------------------
 // Public error codes (stable, documented)
@@ -376,6 +380,7 @@ async function findRequestAsParticipant(
 export async function createSessionRequest(
   claims: AuthClaims,
   input: CreateSessionRequestInput,
+  pushDispatcher?: NotificationPushDispatcher,
 ): Promise<Record<string, unknown>> {
   const learnerId = new Types.ObjectId(claims.sub);
   const tutorProfileId = new Types.ObjectId(input.tutorProfileId);
@@ -426,9 +431,11 @@ export async function createSessionRequest(
   const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
 
   let doc: InstanceType<typeof SessionRequest> | undefined;
+  let notificationIds: Types.ObjectId[] = [];
   const mongoSession = await mongoose.startSession();
   try {
     await mongoSession.withTransaction(async () => {
+      notificationIds = [];
       const [created] = await SessionRequest.create([{
         learnerId,
         tutorProfileId,
@@ -441,12 +448,20 @@ export async function createSessionRequest(
       }], { session: mongoSession });
       if (!created) throw new Error('Session request creation completed without a document.');
       doc = created;
-      await recordNotificationEvent([profile.userId], 'SESSION_REQUEST_CREATED', 'SESSION_REQUEST', created._id, created._id, mongoSession);
+      notificationIds = await recordNotificationEvent(
+        [profile.userId],
+        'SESSION_REQUEST_CREATED',
+        'SESSION_REQUEST',
+        created._id,
+        created._id,
+        mongoSession,
+      );
     });
   } finally {
     await mongoSession.endSession();
   }
   if (!doc) throw new Error('Session request creation completed without a result.');
+  await dispatchNotificationsAfterCommit(notificationIds, pushDispatcher);
   return requestResponse(doc);
 }
 
@@ -519,6 +534,7 @@ export async function getSessionRequestById(
 export async function acceptSessionRequest(
   claims: AuthClaims,
   requestId: string,
+  pushDispatcher?: NotificationPushDispatcher,
 ): Promise<Record<string, unknown>> {
   if (!Types.ObjectId.isValid(requestId)) throw notFound();
 
@@ -527,10 +543,12 @@ export async function acceptSessionRequest(
   if (!preDoc) throw notFound();
 
   let sessionDoc: InstanceType<typeof Session> | null = null;
+  let notificationIds: Types.ObjectId[] = [];
 
   const mongoSession = await mongoose.startSession();
   try {
     await mongoSession.withTransaction(async () => {
+      notificationIds = [];
       // Serialize competing acceptances for the same tutor via TutorProfile write lock.
       const lock = await TutorProfile.updateOne(
         { _id: preDoc.tutorProfileId },
@@ -611,7 +629,16 @@ export async function acceptSessionRequest(
       doc.status = 'ACCEPTED';
       doc.sessionId = created._id;
       await doc.save({ session: mongoSession });
-      await recordNotificationEvent([doc.learnerId], 'SESSION_REQUEST_ACCEPTED', 'SESSION_REQUEST', doc._id, doc._id, mongoSession);
+      notificationIds.push(
+        ...await recordNotificationEvent(
+          [doc.learnerId],
+          'SESSION_REQUEST_ACCEPTED',
+          'SESSION_REQUEST',
+          doc._id,
+          doc._id,
+          mongoSession,
+        ),
+      );
 
       // Atomically reject conflicting PENDING requests for the same tutor
       const conflictingRequests = await SessionRequest.find({
@@ -633,13 +660,15 @@ export async function acceptSessionRequest(
         { session: mongoSession },
       );
       for (const conflicting of conflictingRequests) {
-        await recordNotificationEvent(
-          [conflicting.learnerId],
-          'SESSION_REQUEST_REJECTED',
-          'SESSION_REQUEST',
-          conflicting._id,
-          conflicting._id,
-          mongoSession,
+        notificationIds.push(
+          ...await recordNotificationEvent(
+            [conflicting.learnerId],
+            'SESSION_REQUEST_REJECTED',
+            'SESSION_REQUEST',
+            conflicting._id,
+            conflicting._id,
+            mongoSession,
+          ),
         );
       }
     });
@@ -659,6 +688,7 @@ export async function acceptSessionRequest(
   }
 
   if (!sessionDoc) throw new Error('Acceptance completed without a session.');
+  await dispatchNotificationsAfterCommit(notificationIds, pushDispatcher);
   return sessionResponse(sessionDoc);
 }
 
@@ -669,6 +699,7 @@ export async function acceptSessionRequest(
 export async function rejectSessionRequest(
   claims: AuthClaims,
   requestId: string,
+  pushDispatcher?: NotificationPushDispatcher,
 ): Promise<Record<string, unknown>> {
   const doc = await findRequestAsParticipant(requestId, claims.sub);
 
@@ -683,18 +714,28 @@ export async function rejectSessionRequest(
   }
 
   const mongoSession = await mongoose.startSession();
+  let notificationIds: Types.ObjectId[] = [];
   try {
     await mongoSession.withTransaction(async () => {
+      notificationIds = [];
       const current = await SessionRequest.findById(requestId).session(mongoSession);
       if (!current || current.status !== 'PENDING') throw invalidTransition('Only PENDING requests can be rejected.');
       current.status = 'REJECTED';
       await current.save({ session: mongoSession });
-      await recordNotificationEvent([current.learnerId], 'SESSION_REQUEST_REJECTED', 'SESSION_REQUEST', current._id, current._id, mongoSession);
+      notificationIds = await recordNotificationEvent(
+        [current.learnerId],
+        'SESSION_REQUEST_REJECTED',
+        'SESSION_REQUEST',
+        current._id,
+        current._id,
+        mongoSession,
+      );
       doc.set(current.toObject());
     });
   } finally {
     await mongoSession.endSession();
   }
+  await dispatchNotificationsAfterCommit(notificationIds, pushDispatcher);
   return requestResponse(doc);
 }
 
@@ -706,6 +747,7 @@ export async function counterProposeSessionRequest(
   claims: AuthClaims,
   requestId: string,
   input: CounterProposalInput,
+  pushDispatcher?: NotificationPushDispatcher,
 ): Promise<Record<string, unknown>> {
   const doc = await findRequestAsParticipant(requestId, claims.sub);
 
@@ -735,19 +777,29 @@ export async function counterProposeSessionRequest(
 
   // Do NOT extend expiresAt — keep the original 48 h deadline
   const mongoSession = await mongoose.startSession();
+  let notificationIds: Types.ObjectId[] = [];
   try {
     await mongoSession.withTransaction(async () => {
+      notificationIds = [];
       const current = await SessionRequest.findById(requestId).session(mongoSession);
       if (!current || current.status !== 'PENDING') throw invalidTransition('Only PENDING requests can receive a counter-proposal.');
       current.status = 'COUNTER_PROPOSED';
       current.counterProposal = { startAt: input.startAt, endAt: input.endAt, timeZone: input.timeZone };
       await current.save({ session: mongoSession });
-      await recordNotificationEvent([current.learnerId], 'SESSION_REQUEST_COUNTER_PROPOSED', 'SESSION_REQUEST', current._id, current._id, mongoSession);
+      notificationIds = await recordNotificationEvent(
+        [current.learnerId],
+        'SESSION_REQUEST_COUNTER_PROPOSED',
+        'SESSION_REQUEST',
+        current._id,
+        current._id,
+        mongoSession,
+      );
       doc.set(current.toObject());
     });
   } finally {
     await mongoSession.endSession();
   }
+  await dispatchNotificationsAfterCommit(notificationIds, pushDispatcher);
   return requestResponse(doc);
 }
 
@@ -758,6 +810,7 @@ export async function counterProposeSessionRequest(
 export async function acceptCounterProposal(
   claims: AuthClaims,
   requestId: string,
+  pushDispatcher?: NotificationPushDispatcher,
 ): Promise<Record<string, unknown>> {
   if (!Types.ObjectId.isValid(requestId)) throw notFound();
 
@@ -765,10 +818,12 @@ export async function acceptCounterProposal(
   if (!preDoc) throw notFound();
 
   let sessionDoc: InstanceType<typeof Session> | null = null;
+  let notificationIds: Types.ObjectId[] = [];
 
   const mongoSession = await mongoose.startSession();
   try {
     await mongoSession.withTransaction(async () => {
+      notificationIds = [];
       // Serialize competing acceptances for the same tutor via TutorProfile write lock.
       const lock = await TutorProfile.updateOne(
         { _id: preDoc.tutorProfileId },
@@ -854,7 +909,16 @@ export async function acceptCounterProposal(
       doc.status = 'ACCEPTED';
       doc.sessionId = created._id;
       await doc.save({ session: mongoSession });
-      await recordNotificationEvent([tutorProfile!.userId], 'SESSION_COUNTER_PROPOSAL_ACCEPTED', 'SESSION', created._id, doc._id, mongoSession);
+      notificationIds.push(
+        ...await recordNotificationEvent(
+          [tutorProfile!.userId],
+          'SESSION_COUNTER_PROPOSAL_ACCEPTED',
+          'SESSION',
+          created._id,
+          doc._id,
+          mongoSession,
+        ),
+      );
 
       // Atomically reject conflicting PENDING requests for the same tutor
       const conflictingRequests = await SessionRequest.find({
@@ -876,13 +940,15 @@ export async function acceptCounterProposal(
         { session: mongoSession },
       );
       for (const conflicting of conflictingRequests) {
-        await recordNotificationEvent(
-          [conflicting.learnerId],
-          'SESSION_REQUEST_REJECTED',
-          'SESSION_REQUEST',
-          conflicting._id,
-          conflicting._id,
-          mongoSession,
+        notificationIds.push(
+          ...await recordNotificationEvent(
+            [conflicting.learnerId],
+            'SESSION_REQUEST_REJECTED',
+            'SESSION_REQUEST',
+            conflicting._id,
+            conflicting._id,
+            mongoSession,
+          ),
         );
       }
     });
@@ -902,6 +968,7 @@ export async function acceptCounterProposal(
   }
 
   if (!sessionDoc) throw new Error('Counter-proposal acceptance completed without a session.');
+  await dispatchNotificationsAfterCommit(notificationIds, pushDispatcher);
   return sessionResponse(sessionDoc);
 }
 

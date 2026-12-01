@@ -36,6 +36,7 @@ const envSchema = z
     CLOUDINARY_CLOUD_NAME: optionalSecret,
     CLOUDINARY_API_KEY: optionalSecret,
     CLOUDINARY_API_SECRET: optionalSecret,
+    FIREBASE_SERVICE_ACCOUNT_PATH: optionalSecret,
   })
   .superRefine((env, context) => {
     const configured = [

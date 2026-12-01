@@ -42,7 +42,8 @@ This file records decisions confirmed by the team for StudyBuddy V1. Proposals t
 - Only the learner attached to a `HELD` session may submit one standard review for that session. No standard review is allowed while a dispute is open or for another session status.
 - Review ratings are integers from 1 to 5. Server-maintained tutor rating aggregates are not client-writable. Hidden/moderated reviews are excluded from public display and aggregates.
 - V1's selected advanced feature is in-app notifications. Notifications follow successful domain actions and do not replace the canonical request or session status.
-- Real-time chat, push notifications, email/SMS delivery and payment processing are outside V1 scope.
+- Android FCM push is supplemental to the in-app inbox, which remains the source of truth. It is best-effort, sends only minimal notification/resource references, and does not change domain state.
+- Web/iOS push, real-time chat, email/SMS delivery and payment processing are outside this Android push implementation.
 
 ## Technical decisions
 

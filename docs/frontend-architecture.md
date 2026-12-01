@@ -59,6 +59,8 @@ Tutor profile -> nested Tutor Space -> Profile Editor -> Subjects -> Availabilit
 
 The only student top-level destinations are **Home**, **Search**, **My Sessions**, and **Profile**. Other student destinations are nested flows, not additional tabs. The current app implements the four-tab shell, authentication, tutor discovery/profile, tutor profile editor, requests, sessions, reviews, participant disputes, and notification inbox. Notification links route to their request/session context; participant dispute detail uses `GET /api/disputes/:id`. Tutor functions are enabled for a user who has a tutor profile. Navigation guards improve UX but do not replace API authorization. The admin portal is a separate guarded Web route, not a student navigation destination.
 
+Android push uses Firebase Cloud Messaging (FCM) only as a supplement to MongoDB-backed in-app notifications. `main.dart` initializes Firebase with the Android options explicitly and registers the background handler only on Android; the app does not initialize Firebase for Web. `firebase_messaging`'s FID `onRegistered` stream is used instead of deprecated registration-token APIs. Users opt in from the Notifications screen, after which the authenticated client posts the FID to `/api/push-installations`; the API derives ownership from the access token. Logout attempts an authenticated removal before clearing credentials, and registration after an account switch reassigns that FID to the new account. Foreground pushes show a generic in-app prompt; Android displays notification payloads in the background. Tap navigation is held until auth restoration finishes, then opens the existing session/request or dispute route. Push payloads contain only a notification ID and resource reference; the inbox remains available if push delivery fails. The generated FlutterFire options file may contain other platform configuration, but Android push code reads only `DefaultFirebaseOptions.android`.
+
 ## API integration
 
 Use `API_BASE_URL` for environment-specific base URL configuration. The Dio interceptor adds the short-lived bearer access token. Concurrent `401` responses share one refresh future; the client calls `POST /api/auth/refresh` outside the authenticated interceptor, securely stores both rotated tokens before retrying, and retries each eligible request at most once. Login, registration, and refresh requests are never recursively refreshed. A failed refresh clears stored credentials and transitions to sign-in once. Store access and refresh credentials together in platform secure storage; never log them. On Web, the existing `flutter_secure_storage` implementation uses WebCrypto and stores encrypted values in browser storage; its Web implementation is experimental and only works on HTTPS or localhost. This does not make browser tokens immune to same-origin script compromise, so production must use HTTPS and a strong Content Security Policy.
@@ -95,11 +97,11 @@ Cache the main session list for a short, explicit TTL and invalidate it after su
 | Requests             | `/api/session-requests` list/create and participant actions for accept, reject, counter-propose, accept counter-proposal, and cancel                          |
 | Sessions and disputes | `/api/sessions` list/detail/cancel/complete/open dispute; `GET /api/disputes/:id` participant detail                                                        |
 | Reviews              | `/api/sessions/:id/reviews`, `GET /api/tutors/:id/reviews`                                                                                                      |
-| Notifications         | `GET /api/notifications`, `PATCH /api/notifications/:id/read`; paginated and read-filtered inbox                                                               |
+| Notifications         | `GET /api/notifications`, `PATCH /api/notifications/:id/read`; paginated and read-filtered inbox; Android FID registration/removal at `/api/push-installations` |
 
 Implemented student endpoints are documented in [`api/openapi.yaml`](../api/openapi.yaml). The Flutter admin portal consumes only the documented dispute, tutor and review operations listed above. It does not expose a moderation queue for suspended tutors or hidden reviews because the API has no corresponding list/detail operations; restore actions therefore require a known record ID. The client never sends dispute reason or account details in notification links or notification DTOs.
 
-Use generated or hand-maintained typed DTOs aligned with the API specification.
+Use generated or hand-maintained typed DTOs aligned with the API specification. On Android, request notification permission only after a user action from the Notifications screen, subscribe to FID changes, and register/unregister the installation through the authenticated API. Do not send a user ID in the registration request. Do not use the legacy `getToken`/`onTokenRefresh` APIs, initialize Firebase for Web, or make push delivery a prerequisite for loading the inbox.
 
 ## Testing and acceptance
 
@@ -107,6 +109,7 @@ Use generated or hand-maintained typed DTOs aligned with the API specification.
 - Test repositories and API serialization with mocked HTTP responses, including each shared error code.
 - Widget test loading/empty/error/content, form validation and status-dependent actions.
 - Admin tests cover the supported request paths/payloads, forbidden-error mapping, dispute resolution refresh, moderation refresh, admin route guards, and queue retry/empty states.
+- Android push tests cover FID registration/account reassignment/logout, foreground messages, authenticated tap routing, and cold-start taps queued during auth restoration. Real-device checks are still required for Android 13+ permission prompts, background system notifications, notification taps after process termination, and end-to-end FCM delivery.
 - Integration test: sign in, search, view tutor, send request, accept/counter-propose, create session, complete, review; separately test tutor profile publication and dispute reporting.
 - Never put production credentials, real student data or tokens in fixtures, logs or screenshots.
 

@@ -15,6 +15,8 @@ import { RecurringAvailability } from '../src/modules/availability/models/recurr
 import { AuthSession } from '../src/modules/auth/models/auth-session.js';
 import { User } from '../src/modules/auth/models/user.js';
 import { Notification } from '../src/modules/notifications/models/notification.js';
+import { PushInstallation } from '../src/modules/notifications/models/push-installation.js';
+import type { PushMessagePayload } from '../src/modules/notifications/push-sender.js';
 import { SessionRequest } from '../src/modules/session-requests/models/session-request.js';
 import { Session } from '../src/modules/session-requests/models/session.js';
 import { Subject } from '../src/modules/subjects/models/subject.js';
@@ -111,6 +113,7 @@ describe('session-request lifecycle API', () => {
       SessionRequest.init(),
       Session.init(),
       Notification.init(),
+      PushInstallation.init(),
     ]);
   }, 120_000);
 
@@ -126,6 +129,7 @@ describe('session-request lifecycle API', () => {
       SessionRequest.deleteMany({}),
       Session.deleteMany({}),
       Notification.deleteMany({}),
+      PushInstallation.deleteMany({}),
     ]);
     app = createApp(config);
   });
@@ -309,6 +313,51 @@ describe('session-request lifecycle API', () => {
       .set('Authorization', `Bearer ${learner.token}`)
       .send({ tutorProfileId, subjectId, ...iv, unknownField: 'x' });
     expect(extraField.status).toBe(422);
+  });
+
+  it('dispatches push only after commit and keeps committed records when sending fails', async () => {
+    const learner = await createAccount('Learner');
+    const tutor = await createAccount('Tutor');
+    const subjectId = await createSubject('Biology');
+    const tutorProfileId = await setupTutor(tutor.token, subjectId);
+    const fid = 'c12345678901234567890A';
+
+    const registration = await request(app)
+      .post('/api/push-installations')
+      .set('Authorization', `Bearer ${tutor.token}`)
+      .send({ fid });
+    expect(registration.status).toBe(204);
+
+    let observedCommittedRecords = false;
+    app = createApp(config, {
+      pushSender: {
+        async send(targetFid: string, payload: PushMessagePayload) {
+          expect(targetFid).toBe(fid);
+          const [notification, sessionRequest] = await Promise.all([
+            Notification.findById(payload.data.notificationId).lean(),
+            SessionRequest.findById(payload.data.resourceId).lean(),
+          ]);
+          observedCommittedRecords =
+            notification !== null &&
+            sessionRequest?.status === 'PENDING' &&
+            payload.data.resourceType === 'SESSION_REQUEST';
+          const failure = new Error('test delivery failure');
+          Object.assign(failure, { code: 'messaging/server-unavailable' });
+          throw failure;
+        },
+      },
+    });
+
+    const response = await createValidRequest(
+      learner.token,
+      tutorProfileId,
+      subjectId,
+    );
+
+    expect(response.status).toBe(201);
+    expect(observedCommittedRecords).toBe(true);
+    expect(await SessionRequest.countDocuments({ learnerId: learner.userId })).toBe(1);
+    expect(await Notification.countDocuments({})).toBe(1);
   });
 
   it('rejects self-requests', async () => {

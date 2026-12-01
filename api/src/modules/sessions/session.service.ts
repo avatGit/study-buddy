@@ -7,7 +7,11 @@ import { Session } from '../session-requests/models/session.js';
 import { TutorProfile } from '../tutors/models/tutor-profile.js';
 import { User } from '../auth/models/user.js';
 import { Subject } from '../subjects/models/subject.js';
-import { recordNotificationEvent } from '../notifications/notification.service.js';
+import {
+  dispatchNotificationsAfterCommit,
+  recordNotificationEvent,
+  type NotificationPushDispatcher,
+} from '../notifications/notification.service.js';
 import type {
   CancelSessionInput,
   CompleteSessionInput,
@@ -236,11 +240,14 @@ export async function cancelSession(
   claims: AuthClaims,
   sessionId: string,
   input: CancelSessionInput,
+  pushDispatcher?: NotificationPushDispatcher,
 ): Promise<Record<string, unknown>> {
   let response: Record<string, unknown> | undefined;
+  let notificationIds: Types.ObjectId[] = [];
   const mongoSession = await mongoose.startSession();
   try {
     await mongoSession.withTransaction(async () => {
+      notificationIds = [];
       const { doc } = await resolveParticipantSession(sessionId, claims.sub, mongoSession);
       if (doc.status !== 'UPCOMING') {
         throw invalidTransition(`Only UPCOMING sessions can be cancelled (current status: ${doc.status}).`);
@@ -256,13 +263,21 @@ export async function cancelSession(
       const profile = await TutorProfile.findById(doc.tutorProfileId).select('userId').session(mongoSession).lean();
       if (!profile) throw notFound();
       const otherParticipant = doc.learnerId.toString() === claims.sub ? profile.userId : doc.learnerId;
-      await recordNotificationEvent([otherParticipant], 'SESSION_CANCELLED', 'SESSION', doc._id, doc._id, mongoSession);
+      notificationIds = await recordNotificationEvent(
+        [otherParticipant],
+        'SESSION_CANCELLED',
+        'SESSION',
+        doc._id,
+        doc._id,
+        mongoSession,
+      );
       response = serializeSession(doc.toObject() as Parameters<typeof serializeSession>[0]);
     });
   } finally {
     await mongoSession.endSession();
   }
   if (!response) throw new Error('Session cancellation completed without a result.');
+  await dispatchNotificationsAfterCommit(notificationIds, pushDispatcher);
   return response;
 }
 
@@ -300,14 +315,17 @@ export async function openSessionDispute(
   claims: AuthClaims,
   sessionId: string,
   input: OpenDisputeInput,
+  pushDispatcher?: NotificationPushDispatcher,
 ): Promise<Record<string, unknown>> {
   if (!Types.ObjectId.isValid(sessionId)) throw notFound();
 
   let createdDispute: InstanceType<typeof Dispute> | null = null;
+  let notificationIds: Types.ObjectId[] = [];
   const mongoSession = await mongoose.startSession();
 
   try {
     await mongoSession.withTransaction(async () => {
+      notificationIds = [];
       const { doc, isLearner } = await resolveParticipantSession(sessionId, claims.sub, mongoSession);
       if (!isLearner) {
         throw forbidden('Only the assigned learner can open a dispute.');
@@ -378,7 +396,7 @@ export async function openSessionDispute(
       const profile = await TutorProfile.findById(doc.tutorProfileId).select('userId').session(mongoSession).lean();
       if (!profile) throw notFound();
       const admins = await User.find({ role: 'ADMIN' }).select('_id').session(mongoSession).lean();
-      await recordNotificationEvent(
+      notificationIds = await recordNotificationEvent(
         [profile.userId, ...admins.map((admin) => admin._id)],
         'DISPUTE_OPENED',
         'DISPUTE',
@@ -401,6 +419,7 @@ export async function openSessionDispute(
   }
 
   if (!createdDispute) throw new Error('Dispute creation completed without a result.');
+  await dispatchNotificationsAfterCommit(notificationIds, pushDispatcher);
   return serializeDispute(
     (createdDispute as InstanceType<typeof Dispute>).toObject() as Parameters<
       typeof serializeDispute

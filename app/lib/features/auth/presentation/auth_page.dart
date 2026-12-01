@@ -370,6 +370,7 @@ class _AuthPageState extends State<AuthPage> {
       }
       return DropdownButtonFormField<String>(
         initialValue: _universityId,
+        isExpanded: true,
         decoration: decoration.copyWith(
           helperText: items.isEmpty
               ? 'Aucune université disponible'
