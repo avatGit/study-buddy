@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'core/network/api_client.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/admin/data/api_admin_repository.dart';
+import 'features/admin/domain/admin_repository.dart';
 import 'features/auth/data/auth_repository_provider.dart';
 import 'features/auth/presentation/auth_cubit.dart';
 import 'features/tutor_search/data/api_tutor_search_repository.dart';
@@ -34,6 +36,7 @@ class _StudyBuddyAppState extends State<StudyBuddyApp> {
   late final AuthCubit _authCubit;
   late final TutorSearchRepository _tutorSearchRepository;
   late final TutorProfileRepository _tutorProfileRepository;
+  late final AdminRepository? _adminRepository;
   late final AuthRouterRefresh _routerRefresh;
   late final GoRouter _router;
 
@@ -59,6 +62,10 @@ class _StudyBuddyAppState extends State<StudyBuddyApp> {
     } else {
       _tutorProfileRepository = MockTutorProfileRepository();
     }
+    final tokenSession = dependencies.tokens;
+    _adminRepository = tokenSession == null
+        ? null
+        : ApiAdminRepository(client: ApiClient(tokens: tokenSession));
     _authCubit = AuthCubit(dependencies.repository);
     _routerRefresh = AuthRouterRefresh(_authCubit);
     _router = createAppRouter(
@@ -66,6 +73,7 @@ class _StudyBuddyAppState extends State<StudyBuddyApp> {
       refreshListenable: _routerRefresh,
       tutorSearchRepository: _tutorSearchRepository,
       tutorProfileRepository: _tutorProfileRepository,
+      adminRepository: _adminRepository,
       tokens: dependencies.tokens,
     );
     _authCubit.restoreSession();
