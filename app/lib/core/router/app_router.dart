@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +8,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../features/auth/presentation/auth_cubit.dart';
 import '../../../features/auth/presentation/auth_page.dart';
 import '../../../features/auth/presentation/auth_state.dart';
+import '../../../features/admin/data/api_admin_repository.dart';
+import '../../../features/admin/domain/admin_repository.dart';
+import '../../../features/admin/presentation/admin_portal_page.dart';
 import '../../../features/home/presentation/main_shell.dart';
 import '../../../features/home/presentation/home_page.dart';
 import '../../../features/tutor_search/data/mock_tutor_search_repository.dart';
@@ -30,12 +34,32 @@ import '../../../core/storage/session_tokens.dart';
 import '../../../shared/widgets/brand_splash.dart';
 import '../../../shared/widgets/coming_soon_view.dart';
 
-String? authRedirect(AuthState auth, String location) {
+String? authRedirect(AuthState auth, String location, {bool isWeb = kIsWeb}) {
   if (auth.status == AuthStatus.restoring) return location == '/' ? null : '/';
-  if (auth.isAuthenticated) {
-    return location == '/' || location == '/auth' ? '/home' : null;
+  if (!auth.isAuthenticated) {
+    return location == '/auth' ? null : '/auth';
   }
-  return location == '/auth' ? null : '/auth';
+
+  final isAdmin = auth.user?.role == 'ADMIN';
+  if (isAdmin) {
+    if (!isWeb) {
+      return location == '/admin-web-required' ? null : '/admin-web-required';
+    }
+    if (location == '/' ||
+        location == '/auth' ||
+        location == '/admin-web-required') {
+      return '/admin';
+    }
+    return location == '/admin' ? null : '/admin';
+  }
+
+  if (location == '/' ||
+      location == '/auth' ||
+      location == '/admin' ||
+      location == '/admin-web-required') {
+    return '/home';
+  }
+  return location.startsWith('/admin') ? '/home' : null;
 }
 
 class AuthRouterRefresh extends ChangeNotifier {
@@ -57,7 +81,9 @@ GoRouter createAppRouter(
   AuthRouterRefresh? refreshListenable,
   TutorSearchRepository? tutorSearchRepository,
   TutorProfileRepository? tutorProfileRepository,
+  AdminRepository? adminRepository,
   SessionTokens? tokens,
+  bool? isWeb,
 }) {
   final refresh = refreshListenable ?? AuthRouterRefresh(cubit);
   final tutorRepository = tutorSearchRepository ?? MockTutorSearchRepository();
@@ -66,14 +92,32 @@ GoRouter createAppRouter(
   final interactions = tokens == null
       ? null
       : ApiInteractionsRepository(client: ApiClient(tokens: tokens));
+  final admin =
+      adminRepository ??
+      (tokens == null
+          ? null
+          : ApiAdminRepository(client: ApiClient(tokens: tokens)));
   return GoRouter(
     initialLocation: '/',
     refreshListenable: refresh,
-    redirect: (context, state) =>
-        authRedirect(cubit.state, state.matchedLocation),
+    redirect: (context, state) => authRedirect(
+      cubit.state,
+      state.matchedLocation,
+      isWeb: isWeb ?? kIsWeb,
+    ),
     routes: [
       GoRoute(path: '/', builder: (context, state) => const BrandSplash()),
       GoRoute(path: '/auth', builder: (context, state) => const AuthPage()),
+      GoRoute(
+        path: '/admin-web-required',
+        builder: (context, state) => const AdminWebRequiredPage(),
+      ),
+      GoRoute(
+        path: '/admin',
+        builder: (context, state) => admin == null
+            ? const _AdminPortalUnavailablePage()
+            : AdminPortalPage(repository: admin),
+      ),
       GoRoute(
         path: '/v2/:feature',
         builder: (context, state) {
@@ -235,5 +279,19 @@ GoRouter createAppRouter(
         ],
       ),
     ],
+  );
+}
+
+class _AdminPortalUnavailablePage extends StatelessWidget {
+  const _AdminPortalUnavailablePage();
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+    body: Center(
+      child: Padding(
+        padding: EdgeInsets.all(24),
+        child: Text('Administrator services are not configured.'),
+      ),
+    ),
   );
 }

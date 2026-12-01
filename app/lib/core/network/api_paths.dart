@@ -16,6 +16,16 @@ abstract final class ApiPaths {
   static const myTutorExceptions = '$tutors/me/exceptions';
   static const publishMyTutorProfile = '$tutors/me/publish';
   static const unpublishMyTutorProfile = '$tutors/me/unpublish';
+  static const adminDisputes = '/api/admin/disputes';
+  static const adminTutors = '/api/admin/tutors';
+  static const adminReviews = '/api/admin/reviews';
 
   static String tutorProfile(String id) => '$tutors/$id';
+  static String tutorReviews(String id) => '$tutors/$id/reviews';
+  static String adminDispute(String id) => '$adminDisputes/$id';
+  static String resolveAdminDispute(String id) => '${adminDispute(id)}/resolve';
+  static String suspendAdminTutor(String id) => '$adminTutors/$id/suspend';
+  static String restoreAdminTutor(String id) => '$adminTutors/$id/restore';
+  static String hideAdminReview(String id) => '$adminReviews/$id/hide';
+  static String restoreAdminReview(String id) => '$adminReviews/$id/restore';
 }

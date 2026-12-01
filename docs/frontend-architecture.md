@@ -2,7 +2,7 @@
 
 ## Purpose and stack
 
-This document defines the Flutter V1 structure and integration conventions. The app serves learners and tutors. Admins use the same login API in a future admin interface; no admin dashboard or student-facing Admin link is part of this work. The initial admin client may use this Flutter project with responsive web support; choosing a separate web frontend is a later architectural decision. The backend remains the source of truth for permissions, statuses, ratings and university scope.
+This document defines the Flutter V1 structure and integration conventions. The app serves learners and tutors and includes a responsive, Web-first administrator portal in this Flutter project. Administrators use the same login API; there is no separate admin login or student-facing Admin link. ADMIN sessions on Web enter `/admin`; ADMIN sessions on Android/iOS see a Web-portal notice and are not given admin navigation. Non-admin users are redirected away from `/admin`. The backend remains the source of truth for permissions, statuses, ratings and university scope; client guards are only a UX boundary.
 
 Use Flutter with Dart, feature-first organization, BLoC/Cubit for state management, a declarative router, Dio (or the selected HTTP client), JSON serialization, and secure platform storage for refresh credentials. Confirm exact package versions in `pubspec.yaml` and the course guide before implementation.
 
@@ -23,7 +23,7 @@ lib/
     sessions/
     reviews/
     notifications/
-    admin_disputes/     # include only if admin UI is in V1
+    admin/               # Web-only administrator workflows
 ```
 
 Feature flow: **Page/Widgets -> BLoC/Cubit -> Repository contract -> Repository implementation -> API service/client -> REST API**. UI widgets do not call Dio or parse HTTP responses. Repositories map DTOs to app models and isolate transport details.
@@ -40,7 +40,7 @@ Feature flow: **Page/Widgets -> BLoC/Cubit -> Repository contract -> Repository 
 | Requests and sessions | `SessionsPage`, `ApiInteractionsRepository` | List requests/sessions and perform status-dependent request/session actions.         |
 | Reviews              | `SessionsPage`, `ApiInteractionsRepository` | Submit eligible learner reviews and list public tutor reviews.                       |
 | Notifications        | `NotificationsBloc`                         | Load/filter own notifications, optimistically mark read with rollback and deep-link.  |
-| Admin disputes       | Not in student app                          | Admin API supports dispute queue/detail/resolve; Flutter admin UI is not included.   |
+| Admin portal          | `AdminDisputesCubit`, `AdminModerationCubit` | Web-only dispute queue/detail/resolution and supported tutor/review moderation actions. |
 | Account              | `AuthCubit`                                 | Read account details, update the account full name/avatar, change the password, and log out. |
 
 Avoid a global BLoC for unrelated feature state. Reuse shared auth/session state only for cross-cutting identity and token lifecycle.
@@ -57,11 +57,21 @@ Profile tab -> compact identity header -> Manage Account (name, read-only email,
 Tutor profile -> nested Tutor Space -> Profile Editor -> Subjects -> Availability -> Preview -> Publish
 ```
 
-The only top-level destinations are **Home**, **Search**, **My Sessions**, and **Profile**. Other destinations are nested flows, not additional tabs. The current app implements the four-tab shell, authentication, tutor discovery/profile, tutor profile editor, requests, sessions, reviews, disputes, and notification inbox. Notification links route to their request/session context; participant dispute detail uses `GET /api/disputes/:id`. Tutor functions are enabled for a user who has a tutor profile. Navigation guards improve UX but do not replace API authorization. No admin destination is exposed in student authentication or navigation.
+The only student top-level destinations are **Home**, **Search**, **My Sessions**, and **Profile**. Other student destinations are nested flows, not additional tabs. The current app implements the four-tab shell, authentication, tutor discovery/profile, tutor profile editor, requests, sessions, reviews, participant disputes, and notification inbox. Notification links route to their request/session context; participant dispute detail uses `GET /api/disputes/:id`. Tutor functions are enabled for a user who has a tutor profile. Navigation guards improve UX but do not replace API authorization. The admin portal is a separate guarded Web route, not a student navigation destination.
 
 ## API integration
 
-Use `API_BASE_URL` for environment-specific base URL configuration. The Dio interceptor adds the short-lived bearer access token. Concurrent `401` responses share one refresh future; the client calls `POST /api/auth/refresh` outside the authenticated interceptor, securely stores both rotated tokens before retrying, and retries each eligible request at most once. Login, registration, and refresh requests are never recursively refreshed. A failed refresh clears stored credentials and transitions to sign-in once. Store access and refresh credentials together in platform secure storage; never log them.
+Use `API_BASE_URL` for environment-specific base URL configuration. The Dio interceptor adds the short-lived bearer access token. Concurrent `401` responses share one refresh future; the client calls `POST /api/auth/refresh` outside the authenticated interceptor, securely stores both rotated tokens before retrying, and retries each eligible request at most once. Login, registration, and refresh requests are never recursively refreshed. A failed refresh clears stored credentials and transitions to sign-in once. Store access and refresh credentials together in platform secure storage; never log them. On Web, the existing `flutter_secure_storage` implementation uses WebCrypto and stores encrypted values in browser storage; its Web implementation is experimental and only works on HTTPS or localhost. This does not make browser tokens immune to same-origin script compromise, so production must use HTTPS and a strong Content Security Policy.
+
+The admin portal uses the same API auth repository, verified API role, secure-token abstraction and logout flow as the student client. A successful login or restored session with role `ADMIN` routes to `/admin` only on Web. Signed-out users are sent to `/auth`; authenticated `USER` accounts are sent back to `/home` if they request an admin route. On mobile, an ADMIN receives a brief Web-only notice with a sign-out action. All admin requests continue to rely on backend authorization.
+
+The implemented admin API supports:
+
+- Dispute queue (`GET /api/admin/disputes`, optional `OPEN`/`RESOLVED` filter and pagination), investigation detail (`GET /api/admin/disputes/:id`), and transactional resolution (`POST /api/admin/disputes/:id/resolve`, outcome and rationale required).
+- Tutor suspension (`POST /api/admin/tutors/:id/suspend`, reason required) and restoration (`POST /api/admin/tutors/:id/restore`, no body).
+- Review hiding (`POST /api/admin/reviews/:id/hide`, reason required) and restoration (`POST /api/admin/reviews/:id/restore`, no body). Public review browse uses `GET /api/tutors/:id/reviews` and only returns visible reviews.
+
+The current API has no admin list/detail endpoint for suspended tutor profiles or hidden reviews. The UI can browse the existing active tutor catalogue and its visible, in-scope reviews, but restoration requires a known record ID. The tutor catalogue and review-list operations retain the authenticated user's university/global scope; the client does not bypass that contract. There is no admin overview/statistics endpoint, so the portal overview contains navigation and workflow descriptions only, not fabricated counts.
 
 On startup, restore a stored session by rotating its refresh token. Persist the returned access/refresh tokens in secure storage and place the returned user in the in-memory authenticated state; do not call `/api/users/me` again during that restore. Use authenticated `GET /api/users/me` only when explicitly reloading the current profile. The General Profile form updates only `fullName` through `PATCH /api/users/me`; email is shown read-only and cannot be changed. Changing a password sends the current and new passwords to `POST /api/users/me/password`; confirmation stays client-side. After a successful `204`, the API has revoked every `authSessions` record for the user and checks session activity on each protected request, so their existing access tokens are also invalid immediately. Flutter cancels pending API requests, clears in-memory and secure credentials, and the auth router redirects to `/auth`. On validation/network failure, the form stays on screen with its values intact. Registration requires a trimmed `fullName` (1–120 characters), email and password, and may submit an optional `universityId` selected from the complete paginated public `GET /api/universities` catalogue; university names are never free-text input. Missing `fullName` on legacy accounts is represented as `null`, not inferred from email. Public registration cannot set `ADMIN`.
 
@@ -87,7 +97,7 @@ Cache the main session list for a short, explicit TTL and invalidate it after su
 | Reviews              | `/api/sessions/:id/reviews`, `GET /api/tutors/:id/reviews`                                                                                                      |
 | Notifications         | `GET /api/notifications`, `PATCH /api/notifications/:id/read`; paginated and read-filtered inbox                                                               |
 
-Implemented student endpoints are documented in [`api/openapi.yaml`](../api/openapi.yaml). The administrative dispute queue and resolution API is implemented, but an admin Flutter dashboard is not part of the student app. Tutor administrative moderation remains planned; do not treat `/api/admin/tutors/*` as available. The client never sends dispute reason or account details in notification links or notification DTOs.
+Implemented student endpoints are documented in [`api/openapi.yaml`](../api/openapi.yaml). The Flutter admin portal consumes only the documented dispute, tutor and review operations listed above. It does not expose a moderation queue for suspended tutors or hidden reviews because the API has no corresponding list/detail operations; restore actions therefore require a known record ID. The client never sends dispute reason or account details in notification links or notification DTOs.
 
 Use generated or hand-maintained typed DTOs aligned with the API specification.
 
@@ -96,6 +106,7 @@ Use generated or hand-maintained typed DTOs aligned with the API specification.
 - Unit test BLoCs/Cubits for event-to-state behavior, pagination and failures.
 - Test repositories and API serialization with mocked HTTP responses, including each shared error code.
 - Widget test loading/empty/error/content, form validation and status-dependent actions.
+- Admin tests cover the supported request paths/payloads, forbidden-error mapping, dispute resolution refresh, moderation refresh, admin route guards, and queue retry/empty states.
 - Integration test: sign in, search, view tutor, send request, accept/counter-propose, create session, complete, review; separately test tutor profile publication and dispute reporting.
 - Never put production credentials, real student data or tokens in fixtures, logs or screenshots.
 
