@@ -25,14 +25,14 @@ La récupération de mot de passe, la messagerie en temps réel et les paiements
 
 ## Comptes de démonstration à créer
 
-Ces identités sont fictives et inspirées de noms burkinabè. Les adresses utilisent le domaine réservé `example.com`. Inscris chaque personne dans l'application avec son nom, son adresse et un mot de passe choisi pour la démonstration. **Aucun de ces comptes n'est déclaré précréé dans Atlas.**
+Ces identités sont fictives et inspirées de noms burkinabè. Les adresses utilisent le domaine réservé `example.com`. Inscris chaque personne dans l'application avec son nom, son adresse et un mot de passe choisi pour la démonstration.
 
-| Personne | Adresse proposée | Usage de démonstration |
-|---|---|---|
-| Sam Sanfo | `demo.sam.sanfo@example.com` | Apprenant : chercher un tuteur et envoyer une demande. |
-| Elvis Kaboré | `demo.elvis.kabore@example.com` | Compte `USER` avec profil tuteur : publier ses matières et disponibilités, puis répondre à une demande. |
-| Aïssata Ouédraogo | `demo.aissata.ouedraogo@example.com` | Compte `USER` avec un second profil tuteur pour comparer les résultats de recherche. |
-| Mariam Sawadogo | `demo.mariam.sawadogo@example.com` | Apprenante supplémentaire pour montrer un autre parcours de demande. |
+| Personne          | Adresse proposée                     | Mot de passe de démonstration | Usage de démonstration                                                                                  |
+| ----------------- | ------------------------------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Sam Sanfo         | `demo.sam.sanfo@example.com`         | `Demo-sam01@test26`           | Apprenant : chercher un tuteur et envoyer une demande.                                                  |
+| Elvis Kaboré      | `demo.elvis.kabore@example.com`      | `Demo-elvis02@test26`         | Compte `USER` avec profil tuteur : publier ses matières et disponibilités, puis répondre à une demande. |
+| Aïssata Ouédraogo | `demo.aissata.ouedraogo@example.com` | `Demo-aissa03@test26`         | Compte `USER` avec un second profil tuteur pour comparer les résultats de recherche.                    |
+| Mariam Sawadogo   | `demo.mariam.sawadogo@example.com`   | `Demo-marie04@test26`         | Apprenante supplémentaire pour montrer un autre parcours de demande.                                    |
 
 Le rôle API des comptes apprenant et tuteur est `USER`. « Tuteur » désigne un compte `USER` qui possède un profil tuteur, et non un rôle d'inscription distinct. L'inscription publique ne peut jamais créer un administrateur. Les mots de passe des comptes remis à l'enseignant doivent être communiqués séparément et de manière privée.
 
