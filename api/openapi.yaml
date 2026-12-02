@@ -1,0 +1,3179 @@
+openapi: 3.1.0
+info:
+  title: StudyBuddy API
+  version: 0.1.0
+  description: |
+    OpenAPI documentation for routes mounted by the current API implementation only.
+    All routes under /api/subjects and /api/tutors, plus /api/users/me and
+    /api/users/me/password, require a Bearer access token backed by an active
+    authSessions record, including public tutor reads. University affiliation is optional and self-declared.
+    Users with a university see global and same-university records; users without one
+    see global records only. Errors use the common {error:{code,message,status,details}}
+    envelope; malformed JSON is 400, invalid request data is 422, and unknown routes
+    are 404. JSON bodies are limited to 1 MiB. The general rate limit is 100 requests
+    per 15 minutes; registration and login are limited to 10 attempts per 15 minutes.
+    Production errors do not expose stack traces.
+servers:
+  - url: http://localhost:3000
+    description: Local development
+tags:
+  - name: Health
+  - name: Authentication
+  - name: Universities
+  - name: Users
+  - name: Subjects
+  - name: Tutors
+  - name: SessionRequests
+  - name: Sessions
+  - name: Reviews
+  - name: Notifications
+  - name: AndroidPush
+  - name: AdminDisputes
+  - name: AdminTutors
+  - name: AdminReviews
+security: []
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Check API liveness
+      responses:
+        "200":
+          description: The API process is responsive. This check does not verify database readiness.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+              example:
+                status: ok
+  /api/auth/register:
+    post:
+      tags: [Authentication]
+      operationId: register
+      summary: Register a USER account
+      description: |
+        Public registration always assigns USER. A supplied role is ignored and cannot create an ADMIN.
+        fullName is required and trimmed; universityId is optional and must identify an active university.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistrationRequest"
+            example:
+              fullName: Taylor Student
+              email: learner@example.test
+              password: choose-a-local-password
+      responses:
+        "201":
+          description: Account created and tokens issued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /api/auth/login:
+    post:
+      tags: [Authentication]
+      operationId: login
+      summary: Log in with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CredentialsRequest"
+      responses:
+        "200":
+          description: Authenticated user and rotated access/refresh credentials, including the public user fields.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /api/auth/refresh:
+    post:
+      tags: [Authentication]
+      operationId: refreshTokens
+      summary: Rotate a refresh token
+      description: Refresh tokens are opaque values; the server stores only their SHA-256 hashes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+      responses:
+        "200":
+          description: New access and refresh tokens issued with the current public user fields.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/auth/logout:
+    post:
+      tags: [Authentication]
+      operationId: logout
+      summary: Revoke the current refresh-token session
+      security:
+        - BearerAuth: []
+      responses:
+        "204":
+          description: Session revoked. No response body.
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/universities:
+    get:
+      tags: [Universities]
+      operationId: listUniversities
+      summary: List active universities for optional self-declared affiliation
+      description: |
+        Returns active universities only, sorted by name ascending then stable ID.
+        Affiliation is optional and self-declared; membership is not verified.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Paginated active university catalogue.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/University"
+              example:
+                items:
+                  - id: "670000000000000000000001"
+                    name: Example University
+                page: 1
+                limit: 20
+                total: 1
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/users/me:
+    get:
+      tags: [Users]
+      operationId: getCurrentUser
+      summary: Read the authenticated user's public account profile
+      description: |
+        The user is selected only from the verified access-token subject. The response
+        contains no password hash, refresh token, or internal user fields.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Current user's public fields.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUserResponse"
+              example:
+                user:
+                  id: "670000000000000000000001"
+                  fullName: Taylor Student
+                  email: taylor@example.test
+                  role: USER
+                  universityId: null
+                  avatarUrl: null
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    patch:
+      tags: [Users]
+      operationId: updateCurrentUser
+      summary: Update the authenticated user's full name
+      description: |
+        Selects the account only from the verified access-token subject. The only
+        accepted field is fullName; it is trimmed and must contain 1–120 characters.
+        Email, role, university affiliation and tutor profile display name are not changed.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCurrentUserRequest"
+            example:
+              fullName: Taylor Student
+      responses:
+        "200":
+          description: Updated public account profile.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUserResponse"
+              example:
+                user:
+                  id: "670000000000000000000001"
+                  fullName: Taylor Student
+                  email: taylor@example.test
+                  role: USER
+                  universityId: null
+                  avatarUrl: null
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/users/me/avatar:
+    put:
+      tags: [Users]
+      operationId: uploadCurrentUserAvatar
+      summary: Upload the authenticated user's profile photo
+      description: |
+        Accepts exactly one multipart file named `avatar`, up to 5 MiB. JPEG, PNG,
+        and WebP are accepted only when the actual bytes match the declared type and
+        decode as a valid image. The server strips metadata, crops/resizes to a 512px
+        square WebP, and stores only the Cloudinary public ID and version in MongoDB.
+        Cloudinary credentials are server-only. When storage is not configured, the
+        API remains available and this operation returns 503 SERVICE_UNAVAILABLE.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [avatar]
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG or WebP image; maximum 5 MiB.
+      responses:
+        "200":
+          description: Updated safe current-user DTO.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUserResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "502":
+          description: Avatar provider rejected or failed the upload.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: Cloudinary storage is not configured.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags: [Users]
+      operationId: deleteCurrentUserAvatar
+      summary: Remove the authenticated user's profile photo
+      description: |
+        Clears the avatar belonging to the authenticated token subject. No provider
+        identifier is accepted from the client. Repeated deletion is idempotent.
+        Cloudinary cleanup follows the database update and is best effort, so a
+        provider outage cannot leave the user's account pointing to a deleted asset.
+      security:
+        - BearerAuth: []
+      responses:
+        "204":
+          description: Avatar removed or already absent.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          description: Cloudinary storage is not configured.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/users/me/password:
+    post:
+      tags: [Users]
+      operationId: changeCurrentUserPassword
+      summary: Change the authenticated user's password
+      description: |
+        Verifies currentPassword, hashes newPassword with Argon2id, then atomically
+        updates the password and revokes every refresh-token session for this user.
+        The authentication middleware checks the associated authSessions record for
+        every protected access-token request, so all previously issued access tokens
+        become invalid immediately after the transaction commits. The Flutter client
+        clears its local tokens and navigates to sign-in after this response.
+        Password confirmation is a client-side form check and is not accepted here.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeCurrentPasswordRequest"
+            example:
+              currentPassword: previous-password
+              newPassword: replacement-password
+      responses:
+        "204":
+          description: Password changed; all existing refresh and access-token sessions are revoked.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          description: Invalid password fields or currentPassword does not match. No password values are echoed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /api/subjects:
+    get:
+      tags: [Subjects]
+      operationId: listSubjects
+      summary: List active subjects available for discovery or profile setup
+      description: |
+        By default, returns active global subjects and, when the caller has a universityId,
+        active subjects for that university. scope=all returns active subjects across
+        universities for tutor discovery. Results sort by normalized name ascending and
+        then stable subject ID ascending. Items expose only id, name, optional code, and
+        scope-safe universityId.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
+        - name: scope
+          in: query
+          description: Use all to list active subjects across universities for tutor discovery.
+          required: false
+          schema:
+            type: string
+            enum: [university, all]
+            default: university
+      responses:
+        "200":
+          description: Paginated subject catalogue.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Subject"
+              example:
+                items:
+                  - id: "670000000000000000000002"
+                    name: Mathematics
+                    code: MATH
+                    universityId: null
+                page: 1
+                limit: 20
+                total: 1
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/tutors:
+    get:
+      tags: [Tutors]
+      operationId: searchTutors
+      summary: Search active tutors
+      description: |
+        Returns all ACTIVE profiles across universities, including the caller's own
+        profile. Cards contain only public profile fields and each profile's active
+        subjects; availability and exceptions are not included. A valid but inactive
+        subjectId produces an empty list.
+        dayOfWeek filters recurring weekly availability only; it is not a date filter
+        and date-specific exceptions are not evaluated. Profiles without visible reviews have
+        averageRating 0 and reviewCount 0, so minRating 0 includes them and a positive
+        minRating excludes them. Review creation transactionally recomputes both aggregates
+        from non-hidden reviews; reviewCount is the canonical count field.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: subjectId
+          in: query
+          description: Active subject; inactive or unavailable IDs return an empty result.
+          required: false
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+        - name: minRating
+          in: query
+          description: Decimal threshold from 0 through 5. Profiles with no reviews have rating 0.
+          required: false
+          schema:
+            type: number
+            minimum: 0
+            maximum: 5
+        - name: dayOfWeek
+          in: query
+          description: Recurring weekly availability day; 0 is Sunday and 6 is Saturday.
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 6
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
+        - name: sort
+          in: query
+          description: |
+            Allowlisted sort. rating_desc sorts by averageRating descending, reviewCount
+            descending, then ID ascending. newest sorts by createdAt descending, then ID
+            descending. name_asc sorts by displayName ascending, then ID ascending.
+          required: false
+          schema:
+            type: string
+            enum: [rating_desc, newest, name_asc]
+            default: rating_desc
+      responses:
+        "200":
+          description: Paginated public tutor cards after all filters.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/TutorCard"
+              example:
+                items:
+                  - id: "670000000000000000000021"
+                    displayName: Alex Morgan
+                    bio: Peer tutor offering friendly mathematics and physics support.
+                    universityId: "670000000000000000000001"
+                    subjects:
+                      - id: "670000000000000000000002"
+                        name: Mathematics
+                        code: MATH
+                        universityId: null
+                    averageRating: 0
+                    reviewCount: 0
+                page: 1
+                limit: 20
+                total: 1
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/tutors/{id}:
+    get:
+      tags: [Tutors]
+      operationId: getPublicTutorProfile
+      summary: Get an active tutor profile
+      description: |
+        Requires authentication. DRAFT, SUSPENDED, and missing profiles return 404.
+        Active tutor profiles are visible across universities. The response omits private user data, ratings, moderation
+        fields, and exception records.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Tutor profile ObjectId.
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "200":
+          description: Public fields for an ACTIVE tutor.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicTutorProfile"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/tutors/{id}/reviews:
+    get:
+      tags: [Reviews]
+      operationId: listTutorReviews
+      summary: List visible reviews for an active tutor
+      description: |
+        Requires authentication. Returns non-hidden reviews only, newest first with
+        a stable ID tie-breaker. Review items are anonymous and expose only id,
+        rating, and createdAt; learner identifiers and private account data are not returned.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Tutor profile ObjectId.
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Paginated visible reviews. Defaults to page 1 and 20 items; limit is at most 100.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewPage"
+              example:
+                items:
+                  - id: "670000000000000000000010"
+                    rating: 5
+                    createdAt: "2025-01-15T12:00:00.000Z"
+                page: 1
+                limit: 20
+                total: 1
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/tutors/me/profile:
+    get:
+      tags: [Tutors]
+      operationId: getOwnTutorProfile
+      summary: Get the authenticated user's tutor profile
+      description: Returns the caller's own DRAFT, ACTIVE, or SUSPENDED profile.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Owner profile.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnTutorProfile"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Tutors]
+      operationId: saveOwnTutorProfile
+      summary: Create or update the authenticated user's tutor profile
+      description: |
+        First creation starts as DRAFT and returns 201; updates return 200. Only
+        displayName, bio, optional studyLevel and optional universityId are writable. Ownership, status,
+        subject associations, and rating aggregates are server-controlled.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [displayName, bio]
+              properties:
+                displayName:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                bio:
+                  type: string
+                  maxLength: 5000
+                studyLevel:
+                  oneOf:
+                    - $ref: "#/components/schemas/TutorStudyLevel"
+                    - type: "null"
+                  description: Optional persisted study level; null clears it.
+                universityId:
+                  oneOf:
+                    - $ref: "#/components/schemas/ObjectId"
+                    - type: "null"
+                  description: Optional self-declared affiliation; null clears it.
+      responses:
+        "200":
+          description: Existing profile updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnTutorProfile"
+        "201":
+          description: DRAFT profile created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnTutorProfile"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/tutors/me/subjects:
+    put:
+      tags: [Tutors]
+      operationId: replaceOwnTutorSubjects
+      summary: Replace the authenticated tutor's subject associations
+      description: Subject IDs must refer to active global or caller-university subjects. An empty array clears associations.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [subjectIds]
+              properties:
+                subjectIds:
+                  type: array
+                  maxItems: 100
+                  uniqueItems: true
+                  items:
+                    $ref: "#/components/schemas/ObjectId"
+      responses:
+        "200":
+          description: Updated owner profile.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnTutorProfile"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/tutors/me/availabilities:
+    get:
+      tags: [Tutors]
+      operationId: listOwnAvailabilities
+      summary: List the authenticated tutor's recurring availability
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Owner-scoped, unpaginated availability list, sorted by weekday and start time.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RecurringAvailability"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Tutors]
+      operationId: createOwnAvailability
+      summary: Create a recurring availability window
+      description: Local HH:mm window within one weekday. Overnight windows are not supported; adjacent windows are allowed, overlaps return 409.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecurringAvailabilityInput"
+            example:
+              dayOfWeek: 1
+              startTime: "09:00"
+              endTime: "11:00"
+              timeZone: Europe/Paris
+      responses:
+        "201":
+          description: Availability created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringAvailability"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/tutors/me/availabilities/{availabilityId}:
+    patch:
+      tags: [Tutors]
+      operationId: updateOwnAvailability
+      summary: Update an owned recurring availability window
+      description: Validates the merged window. IDs belonging to another tutor return 404.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: availabilityId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecurringAvailabilityPatch"
+      responses:
+        "200":
+          description: Updated availability.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringAvailability"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [Tutors]
+      operationId: deleteOwnAvailability
+      summary: Delete an owned recurring availability window
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: availabilityId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "204":
+          description: Availability deleted. No response body.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/tutors/me/exceptions:
+    get:
+      tags: [Tutors]
+      operationId: listOwnAvailabilityExceptions
+      summary: List the authenticated tutor's dated availability exceptions
+      description: Exceptions block recurring availability; they never add availability. Results are ordered by date, start time, and creation time.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Owner-scoped, unpaginated exception list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AvailabilityException"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Tutors]
+      operationId: createOwnAvailabilityException
+      summary: Create a dated blocking exception
+      description: |
+        Date and times are local wall time in the supplied IANA time zone. The date
+        must be today or later in that zone. BLOCK_DAY forbids time fields; BLOCK_TIME
+        requires both same-day HH:mm values with endTime later than startTime.
+        Multiple blocks on a date are allowed and their effect is their union.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/BlockDayInput"
+                - $ref: "#/components/schemas/BlockTimeInput"
+            examples:
+              blockDay:
+                value:
+                  date: "2030-04-15"
+                  kind: BLOCK_DAY
+                  timeZone: Europe/Paris
+              blockTime:
+                value:
+                  date: "2030-04-15"
+                  kind: BLOCK_TIME
+                  timeZone: Europe/Paris
+                  startTime: "09:00"
+                  endTime: "11:00"
+      responses:
+        "201":
+          description: Exception created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvailabilityException"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/tutors/me/exceptions/{exceptionId}:
+    patch:
+      tags: [Tutors]
+      operationId: updateOwnAvailabilityException
+      summary: Update an owned dated availability exception
+      description: |
+        Validates the merged resulting record. Changing to BLOCK_DAY clears existing
+        time fields; BLOCK_TIME requires both valid times. IDs belonging to another
+        tutor return 404.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: exceptionId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AvailabilityExceptionPatch"
+      responses:
+        "200":
+          description: Updated exception.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvailabilityException"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [Tutors]
+      operationId: deleteOwnAvailabilityException
+      summary: Delete an owned dated availability exception
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: exceptionId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "204":
+          description: Exception deleted. No response body.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/tutors/me/publish:
+    post:
+      tags: [Tutors]
+      operationId: publishOwnTutorProfile
+      summary: Publish an eligible DRAFT tutor profile
+      description: |
+        Accepts no body. Requires a non-empty bio, at least one active in-scope
+        subject, and at least one recurring availability. A dated exception does not
+        satisfy the availability requirement. Only DRAFT to ACTIVE is allowed.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Profile published as ACTIVE.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnTutorProfile"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/tutors/me/unpublish:
+    post:
+      tags: [Tutors]
+      operationId: unpublishOwnTutorProfile
+      summary: Return an ACTIVE tutor profile to DRAFT
+      description: Accepts no body. Only ACTIVE to DRAFT is allowed; SUSPENDED profiles cannot be unpublished by their owner.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Profile returned to DRAFT.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnTutorProfile"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/session-requests:
+    post:
+      tags: [SessionRequests]
+      operationId: createSessionRequest
+      summary: Create a tutoring session request
+      description: Any authenticated user may request a session with any ACTIVE tutor across universities, except their own profile. The requested subject must belong to the tutor profile.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSessionRequest"
+      responses:
+        "201":
+          description: Session request created in PENDING status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionRequest"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    get:
+      tags: [SessionRequests]
+      operationId: listSessionRequests
+      summary: List session requests for the authenticated participant
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum:
+              [
+                PENDING,
+                COUNTER_PROPOSED,
+                ACCEPTED,
+                REJECTED,
+                CANCELLED,
+                EXPIRED,
+              ]
+        - in: query
+          name: role
+          schema:
+            type: string
+            enum: [learner, tutor]
+      responses:
+        "200":
+          description: Paginated session requests where the caller is learner or targeted tutor.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionRequestPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/session-requests/{id}:
+    get:
+      tags: [SessionRequests]
+      operationId: getSessionRequestById
+      summary: Read a session request as a participant
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "200":
+          description: Session request details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/session-requests/{id}/accept:
+    post:
+      tags: [SessionRequests]
+      operationId: acceptSessionRequest
+      summary: Accept a PENDING session request as the targeted tutor
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "201":
+          description: Request accepted and one UPCOMING session created atomically.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/session-requests/{id}/reject:
+    post:
+      tags: [SessionRequests]
+      operationId: rejectSessionRequest
+      summary: Reject a PENDING session request as the targeted tutor
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "200":
+          description: Request marked REJECTED.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/session-requests/{id}/counter-proposals:
+    post:
+      tags: [SessionRequests]
+      operationId: counterProposeSessionRequest
+      summary: Submit a counter-proposal as the targeted tutor
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CounterProposalRequest"
+      responses:
+        "200":
+          description: Request updated to COUNTER_PROPOSED without extending expiresAt.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionRequest"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/session-requests/{id}/accept-counter-proposal:
+    post:
+      tags: [SessionRequests]
+      operationId: acceptCounterProposal
+      summary: Accept a COUNTER_PROPOSED request as the original learner
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "201":
+          description: Counter-proposal accepted and one UPCOMING session created atomically.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/session-requests/{id}/cancel:
+    post:
+      tags: [SessionRequests]
+      operationId: cancelSessionRequest
+      summary: Cancel a PENDING or COUNTER_PROPOSED request as the original learner
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "200":
+          description: Request marked CANCELLED.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/sessions:
+    get:
+      tags: [Sessions]
+      operationId: listSessions
+      summary: List sessions for the authenticated participant
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - in: query
+          name: role
+          schema:
+            type: string
+            enum: [learner, tutor]
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum:
+              [
+                UPCOMING,
+                CANCELLED,
+                HELD,
+                NO_SHOW_LEARNER,
+                NO_SHOW_TUTOR,
+                DISPUTED,
+                RESOLVED_NO_FAULT,
+              ]
+        - in: query
+          name: from
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: to
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Paginated sessions for the authenticated participant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/sessions/{id}:
+    get:
+      tags: [Sessions]
+      operationId: getSessionById
+      summary: Read a session as an assigned participant or ADMIN
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "200":
+          description: Session details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/sessions/{id}/cancel:
+    post:
+      tags: [Sessions]
+      operationId: cancelSession
+      summary: Cancel an UPCOMING session before its scheduled end
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelSessionRequest"
+      responses:
+        "200":
+          description: Session marked CANCELLED.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/sessions/{id}/complete:
+    post:
+      tags: [Sessions]
+      operationId: completeSession
+      summary: Record HELD or NO_SHOW_LEARNER outcome as the assigned tutor after scheduledEnd
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteSessionRequest"
+      responses:
+        "200":
+          description: Session outcome recorded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/sessions/{id}/disputes:
+    post:
+      tags: [Sessions]
+      operationId: openSessionDispute
+      summary: Open a dispute as the assigned learner
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenDisputeRequest"
+      responses:
+        "201":
+          description: Dispute opened and session marked DISPUTED atomically.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dispute"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/sessions/{id}/reviews:
+    post:
+      tags: [Reviews]
+      operationId: createSessionReview
+      summary: Submit an anonymous rating for an eligible session
+      description: |
+        Only the assigned learner may review a final HELD session with no OPEN dispute.
+        Session, learner, and tutor identifiers are derived by the server and cannot
+        be supplied by the client. A session can have only one review. Successful
+        creation and tutor aggregate recalculation occur in one MongoDB transaction.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Session ObjectId.
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReviewRequest"
+            example:
+              rating: 5
+      responses:
+        "201":
+          description: Rating created; tutor averageRating and reviewCount were recomputed from non-hidden reviews.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+              example:
+                id: "670000000000000000000010"
+                rating: 5
+                createdAt: "2025-01-15T12:00:00.000Z"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Session is ineligible, has an OPEN dispute, or already has a review.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              examples:
+                ineligibleSession:
+                  summary: Session is not in final HELD state
+                  value:
+                    error:
+                      code: INVALID_STATE_TRANSITION
+                      message: Only a final HELD session with no open dispute can be reviewed.
+                      status: 409
+                      details: []
+                openDispute:
+                  summary: Session has an OPEN dispute
+                  value:
+                    error:
+                      code: DISPUTE_ALREADY_OPEN
+                      message: A session with an open dispute cannot be reviewed.
+                      status: 409
+                      details: []
+                duplicateReview:
+                  summary: A review already exists for the session
+                  value:
+                    error:
+                      code: REVIEW_ALREADY_EXISTS
+                      message: A review already exists for this session.
+                      status: 409
+                      details: []
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/disputes/{id}:
+    get:
+      tags: [Disputes]
+      operationId: getParticipantDispute
+      summary: Read a minimal dispute reference for a session participant
+      description: |
+        Only the learner or assigned tutor may read this DTO. Other callers and
+        missing dispute IDs receive the same 404. The response intentionally
+        excludes the dispute reason, administrator rationale, account details,
+        and investigation context. Administrators use /api/admin/disputes/{id}.
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "200":
+          description: Minimal dispute status for an authorized participant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParticipantDispute"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/admin/disputes:
+    get:
+      tags: [AdminDisputes]
+      operationId: listAdminDisputes
+      summary: List disputes for administrator review
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [OPEN, RESOLVED]
+      responses:
+        "200":
+          description: Paginated disputes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DisputePage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/admin/disputes/{id}:
+    get:
+      tags: [AdminDisputes]
+      operationId: getAdminDisputeDetail
+      summary: Inspect a dispute and its session/participant investigation context
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "200":
+          description: Dispute with session and participant context.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDisputeDetail"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/admin/disputes/{id}/resolve:
+    post:
+      tags: [AdminDisputes]
+      operationId: resolveAdminDispute
+      summary: Resolve an OPEN dispute and update the associated session atomically
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveDisputeRequest"
+      responses:
+        "200":
+          description: Dispute resolved and session updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dispute"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/admin/tutors/{id}/suspend:
+    post:
+      tags: [AdminTutors]
+      operationId: suspendTutorProfile
+      summary: Suspend an active tutor profile
+      description: |
+        ADMIN only. Only an ACTIVE profile can be suspended; DRAFT profiles are
+        already private. The reason and authenticated administrator ID/time are
+        appended to the profile's moderation history. The profile becomes
+        undiscoverable and cannot receive new requests; existing sessions remain
+        available to their participants. Repeating or applying this operation to
+        a non-ACTIVE profile returns 409 INVALID_STATE_TRANSITION.
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuspendTutorProfileRequest"
+      responses:
+        "200":
+          description: Suspended profile and its administrative moderation history.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTutorModerationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/admin/tutors/{id}/restore:
+    post:
+      tags: [AdminTutors]
+      operationId: restoreTutorProfile
+      summary: Restore a suspended tutor profile to ACTIVE
+      description: |
+        ADMIN only. Publication requirements are rechecked transactionally:
+        non-empty biography, active in-scope subject associations, and at least
+        one recurring availability. If any requirement is missing, return
+        422 VALIDATION_ERROR and retain SUSPENDED. A non-suspended profile returns
+        409 INVALID_STATE_TRANSITION. The administrator and time are recorded.
+        This operation accepts no request body.
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "200":
+          description: Restored profile and its administrative moderation history.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTutorModerationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/admin/reviews/{id}/hide:
+    post:
+      tags: [AdminReviews]
+      operationId: hideReview
+      summary: Hide a review and recompute tutor ratings
+      description: |
+        ADMIN only. A non-empty moderation reason is required and is stored with
+        the authenticated administrator and timestamp. The review is removed from
+        public review pages and from tutor rating aggregates in the same MongoDB
+        transaction. Re-hiding a hidden review returns 409 INVALID_STATE_TRANSITION.
+        The response contains no learner/account identifiers.
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HideReviewRequest"
+      responses:
+        "200":
+          description: Updated review moderation state and administrative audit history.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminReviewModerationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/admin/reviews/{id}/restore:
+    post:
+      tags: [AdminReviews]
+      operationId: restoreReview
+      summary: Restore a hidden review and recompute tutor ratings
+      description: |
+        ADMIN only. The previously recorded moderation reason is retained in
+        audit history. The review is returned to public visibility and its rating
+        is included in aggregates in the same transaction. A review that is not
+        hidden returns 409 INVALID_STATE_TRANSITION. This operation accepts no
+        request body. The response contains no learner/account identifiers.
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "200":
+          description: Updated review moderation state and administrative audit history.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminReviewModerationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/notifications:
+    get:
+      tags: [Notifications]
+      operationId: listNotifications
+      summary: List the authenticated user's in-app notifications
+      description: |
+        Implemented endpoint. Only notifications whose recipientId is the verified
+        caller are returned, newest first with a stable ID tie-breaker. The read
+        filter matches readAt nullability. Notification DTOs contain only an event
+        type and resource reference; they omit recipient IDs, event keys, account
+        fields, and sensitive request/session/dispute details. Notifications are
+        supplementary records; underlying request, session, and dispute state is
+        authoritative. Event recipients: SESSION_REQUEST_CREATED -> tutor;
+        SESSION_REQUEST_ACCEPTED, SESSION_REQUEST_REJECTED, and
+        SESSION_REQUEST_COUNTER_PROPOSED -> learner; SESSION_COUNTER_PROPOSAL_ACCEPTED
+        -> tutor; SESSION_CANCELLED -> other participant; DISPUTE_OPENED -> other
+        participant and current administrators; DISPUTE_RESOLVED -> both participants.
+        Android push is a best-effort supplement delivered through Firebase Cloud
+        Messaging. The in-app notification remains the source of truth. No Web or
+        iOS push, email, SMS, or chat delivery is implemented.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
+        - name: read
+          in: query
+          required: false
+          description: Filter by read state; false means readAt is null.
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Paginated recipient-owned notifications.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPage"
+              example:
+                items:
+                  - id: "670000000000000000000010"
+                    type: SESSION_REQUEST_CREATED
+                    resourceType: SESSION_REQUEST
+                    resourceId: "670000000000000000000011"
+                    readAt: null
+                    createdAt: "2026-11-29T12:00:00.000Z"
+                page: 1
+                limit: 20
+                total: 1
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/push-installations:
+    post:
+      tags: [AndroidPush]
+      operationId: registerAndroidPushInstallation
+      summary: Register the authenticated Android app installation
+      description: |
+        Registers a Firebase Installation ID (FID) for the verified user. A FID
+        is unique across accounts; registering the same installation after an
+        account switch atomically reassigns it to the current user. The FID is
+        accepted only in the JSON body and is never returned.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushInstallationRequest"
+            example:
+              fid: c000000000000000000000
+      responses:
+        "204":
+          description: The installation is registered for the authenticated user.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [AndroidPush]
+      operationId: removeAndroidPushInstallation
+      summary: Remove the authenticated user's Android app installation
+      description: |
+        Removes the FID only when it is currently associated with the verified
+        user. Repeated removal and removal by a different account are idempotent
+        and do not detach another user's installation. The FID is accepted only
+        in the JSON body and is never returned.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushInstallationRequest"
+      responses:
+        "204":
+          description: The installation is removed if owned by the authenticated user.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      operationId: markNotificationRead
+      summary: Mark an owned notification as read
+      description: |
+        Implemented endpoint. Only the recipient may update a notification. A
+        Missing and other-user IDs return the same 404 NOT_FOUND response;
+        malformed IDs return 422 VALIDATION_ERROR. Repeated reads preserve readAt
+        and return the same DTO fields.
+        The request has no body.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Notification ObjectId.
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "200":
+          description: The owned notification with a stable readAt timestamp.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notification"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Short-lived HS256 access token. Refresh tokens are opaque and sent only to /api/auth/refresh.
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      description: 1-based positive safe integer. Defaults to 1; the computed offset must also be safe.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Items per page. Defaults to 20; maximum is 100.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+  schemas:
+    ObjectId:
+      type: string
+      pattern: "^[a-fA-F0-9]{24}$"
+      examples: ["670000000000000000000001"]
+    ErrorDetail:
+      type: object
+      required: [path, message]
+      properties:
+        path:
+          type: string
+        message:
+          type: string
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, status, details]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            status:
+              type: integer
+            details:
+              type: array
+              items:
+                $ref: "#/components/schemas/ErrorDetail"
+    PaginatedResponse:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items: {}
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+    CreateReviewRequest:
+      type: object
+      additionalProperties: false
+      required: [rating]
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+    Review:
+      type: object
+      additionalProperties: false
+      required: [id, rating, createdAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        createdAt:
+          type: string
+          format: date-time
+    ReviewPage:
+      allOf:
+        - $ref: "#/components/schemas/PaginatedResponse"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Review"
+    Notification:
+      type: object
+      additionalProperties: false
+      required: [id, type, resourceType, resourceId, readAt, createdAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        type:
+          type: string
+          enum:
+            [
+              SESSION_REQUEST_CREATED,
+              SESSION_REQUEST_ACCEPTED,
+              SESSION_REQUEST_REJECTED,
+              SESSION_REQUEST_COUNTER_PROPOSED,
+              SESSION_COUNTER_PROPOSAL_ACCEPTED,
+              SESSION_CANCELLED,
+              DISPUTE_OPENED,
+              DISPUTE_RESOLVED,
+            ]
+        resourceType:
+          type: string
+          enum: [SESSION_REQUEST, SESSION, DISPUTE]
+        resourceId:
+          $ref: "#/components/schemas/ObjectId"
+        readAt:
+          type: [string, "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    PushInstallationRequest:
+      type: object
+      additionalProperties: false
+      required: [fid]
+      properties:
+        fid:
+          type: string
+          pattern: "^[cdef][A-Za-z0-9_-]{21}$"
+          description: Firebase Installation ID. Do not place it in a URL or log it.
+    NotificationPage:
+      allOf:
+        - $ref: "#/components/schemas/PaginatedResponse"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Notification"
+    CredentialsRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Trimmed and normalized to lowercase.
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+    RegistrationRequest:
+      allOf:
+        - $ref: "#/components/schemas/CredentialsRequest"
+        - type: object
+          required: [fullName]
+          properties:
+            fullName:
+              type: string
+              minLength: 1
+              maxLength: 120
+              description: Trimmed, international names supported.
+            universityId:
+              $ref: "#/components/schemas/ObjectId"
+    AuthResponse:
+      type: object
+      required: [user, accessToken, refreshToken]
+      properties:
+        user:
+          $ref: "#/components/schemas/PublicUser"
+        accessToken:
+          type: string
+          description: Short-lived Bearer JWT. Do not log or expose it.
+        refreshToken:
+          type: string
+          description: Opaque rotating token. Store only in secure client storage and do not log it.
+    CurrentUserResponse:
+      type: object
+      required: [user]
+      properties:
+        user:
+          $ref: "#/components/schemas/PublicUser"
+    UpdateCurrentUserRequest:
+      type: object
+      additionalProperties: false
+      required: [fullName]
+      properties:
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Trimmed before validation and storage; must not be empty.
+    ChangeCurrentPasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+          minLength: 8
+          maxLength: 128
+          writeOnly: true
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 128
+          writeOnly: true
+    PublicUser:
+      type: object
+      required: [id, fullName, email, role, universityId, avatarUrl]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        fullName:
+          type:
+            - string
+            - "null"
+          maxLength: 120
+          description: Null for legacy accounts without a stored full name.
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [USER, ADMIN]
+        universityId:
+          oneOf:
+            - $ref: "#/components/schemas/ObjectId"
+            - type: "null"
+        avatarUrl:
+          oneOf:
+            - type: string
+              format: uri
+            - type: "null"
+          description: Derived server-side from Cloudinary metadata; never client supplied.
+    University:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        name:
+          type: string
+    Subject:
+      type: object
+      required: [id, name, universityId]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        name:
+          type: string
+        code:
+          type: string
+        universityId:
+          oneOf:
+            - $ref: "#/components/schemas/ObjectId"
+            - type: "null"
+    TutorCard:
+      type: object
+      required:
+        [
+          id,
+          displayName,
+          bio,
+          studyLevel,
+          universityId,
+          subjects,
+          averageRating,
+          reviewCount,
+          avatarUrl,
+        ]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        displayName:
+          type: string
+        bio:
+          type: string
+        studyLevel:
+          oneOf:
+            - $ref: "#/components/schemas/TutorStudyLevel"
+            - type: "null"
+        universityId:
+          oneOf:
+            - $ref: "#/components/schemas/ObjectId"
+            - type: "null"
+        avatarUrl:
+          oneOf:
+            - type: string
+              format: uri
+            - type: "null"
+          description: Returned only for ACTIVE tutor profiles visible under existing university scope rules.
+        subjects:
+          type: array
+          items:
+            $ref: "#/components/schemas/Subject"
+        averageRating:
+          type: number
+          minimum: 0
+          maximum: 5
+        reviewCount:
+          type: integer
+          minimum: 0
+    PublicTutorSubject:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        name:
+          type: string
+        code:
+          type: string
+    PublicAvailability:
+      type: object
+      required: [id, dayOfWeek, startTime, endTime, timeZone]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        dayOfWeek:
+          type: integer
+          minimum: 0
+          maximum: 6
+        startTime:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        endTime:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        timeZone:
+          type: string
+          description: Valid IANA time-zone identifier.
+    PublicTutorProfile:
+      type: object
+      required:
+        [
+          id,
+          displayName,
+          bio,
+          studyLevel,
+          universityId,
+          subjects,
+          availabilities,
+          avatarUrl,
+        ]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        displayName:
+          type: string
+        bio:
+          type: string
+        studyLevel:
+          oneOf:
+            - $ref: "#/components/schemas/TutorStudyLevel"
+            - type: "null"
+        universityId:
+          oneOf:
+            - $ref: "#/components/schemas/ObjectId"
+            - type: "null"
+        avatarUrl:
+          oneOf:
+            - type: string
+              format: uri
+            - type: "null"
+          description: Returned only for ACTIVE tutor profiles visible under existing university scope rules.
+        subjects:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicTutorSubject"
+        availabilities:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicAvailability"
+    OwnTutorProfile:
+      type: object
+      required:
+        [id, displayName, bio, studyLevel, universityId, subjectIds, status]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        displayName:
+          type: string
+        bio:
+          type: string
+        studyLevel:
+          oneOf:
+            - $ref: "#/components/schemas/TutorStudyLevel"
+            - type: "null"
+        universityId:
+          oneOf:
+            - $ref: "#/components/schemas/ObjectId"
+            - type: "null"
+        subjectIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/ObjectId"
+        status:
+          type: string
+          enum: [DRAFT, ACTIVE, SUSPENDED]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    TutorStudyLevel:
+      type: string
+      enum: [LICENCE, MASTER, DOCTORAT]
+    ParticipantDispute:
+      type: object
+      required: [id, sessionId, type, status, createdAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        sessionId:
+          $ref: "#/components/schemas/ObjectId"
+        type:
+          type: string
+          enum: [NO_SHOW_TUTOR, CONTEST_HELD, CONTEST_NO_SHOW_LEARNER]
+        status:
+          type: string
+          enum: [OPEN, RESOLVED]
+        createdAt:
+          type: string
+          format: date-time
+        outcome:
+          type: string
+          enum: [HELD, NO_SHOW_LEARNER, NO_SHOW_TUTOR, RESOLVED_NO_FAULT]
+        resolvedAt:
+          type: string
+          format: date-time
+    RecurringAvailabilityInput:
+      type: object
+      additionalProperties: false
+      required: [dayOfWeek, startTime, endTime, timeZone]
+      properties:
+        dayOfWeek:
+          type: integer
+          minimum: 0
+          maximum: 6
+        startTime:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        endTime:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          description: Must be later than startTime; overnight windows are unsupported.
+        timeZone:
+          type: string
+          description: Valid IANA time-zone identifier.
+    RecurringAvailabilityPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        dayOfWeek:
+          type: integer
+          minimum: 0
+          maximum: 6
+        startTime:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        endTime:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        timeZone:
+          type: string
+          description: Valid IANA time-zone identifier.
+    RecurringAvailability:
+      type: object
+      required:
+        [id, dayOfWeek, startTime, endTime, timeZone, createdAt, updatedAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        dayOfWeek:
+          type: integer
+          minimum: 0
+          maximum: 6
+        startTime:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        endTime:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        timeZone:
+          type: string
+          description: Valid IANA time-zone identifier.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    BlockDayInput:
+      type: object
+      additionalProperties: false
+      required: [date, kind, timeZone]
+      properties:
+        date:
+          type: string
+          format: date
+          description: Today or later in timeZone.
+        kind:
+          type: string
+          const: BLOCK_DAY
+        timeZone:
+          type: string
+          description: Valid IANA time-zone identifier.
+    BlockTimeInput:
+      type: object
+      additionalProperties: false
+      required: [date, kind, timeZone, startTime, endTime]
+      properties:
+        date:
+          type: string
+          format: date
+          description: Today or later in timeZone.
+        kind:
+          type: string
+          const: BLOCK_TIME
+        timeZone:
+          type: string
+          description: Valid IANA time-zone identifier.
+        startTime:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        endTime:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          description: Must be later than startTime on the same local date.
+    AvailabilityExceptionPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        date:
+          type: string
+          format: date
+        kind:
+          type: string
+          enum: [BLOCK_DAY, BLOCK_TIME]
+        timeZone:
+          type: string
+          description: Valid IANA time-zone identifier.
+        startTime:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        endTime:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+      description: The merged result must satisfy the selected exception kind and local date/time rules.
+    AvailabilityException:
+      type: object
+      required: [id, date, kind, timeZone, createdAt, updatedAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        date:
+          type: string
+          format: date
+        kind:
+          type: string
+          enum: [BLOCK_DAY, BLOCK_TIME]
+        timeZone:
+          type: string
+        startTime:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        endTime:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      description: BLOCK_DAY responses omit startTime and endTime.
+    CreateSessionRequest:
+      type: object
+      additionalProperties: false
+      required: [tutorProfileId, subjectId, startAt, endAt, timeZone]
+      properties:
+        tutorProfileId:
+          $ref: "#/components/schemas/ObjectId"
+        subjectId:
+          $ref: "#/components/schemas/ObjectId"
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        timeZone:
+          type: string
+          minLength: 1
+    CounterProposalRequest:
+      type: object
+      additionalProperties: false
+      required: [startAt, endAt, timeZone]
+      properties:
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        timeZone:
+          type: string
+          minLength: 1
+    CounterProposal:
+      type: object
+      required: [startAt, endAt, timeZone]
+      properties:
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        timeZone:
+          type: string
+    SessionRequest:
+      type: object
+      required:
+        [
+          id,
+          learnerId,
+          tutorProfileId,
+          subjectId,
+          startAt,
+          endAt,
+          timeZone,
+          status,
+          expiresAt,
+          createdAt,
+          updatedAt,
+        ]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        learnerId:
+          $ref: "#/components/schemas/ObjectId"
+        tutorProfileId:
+          $ref: "#/components/schemas/ObjectId"
+        subjectId:
+          $ref: "#/components/schemas/ObjectId"
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        timeZone:
+          type: string
+        status:
+          type: string
+          enum:
+            [PENDING, COUNTER_PROPOSED, ACCEPTED, REJECTED, CANCELLED, EXPIRED]
+        expiresAt:
+          type: string
+          format: date-time
+        counterProposal:
+          $ref: "#/components/schemas/CounterProposal"
+        sessionId:
+          $ref: "#/components/schemas/ObjectId"
+        rejectionReason:
+          type: string
+          example: SLOT_BOOKED
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    SessionRequestPage:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SessionRequest"
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+    Session:
+      type: object
+      required:
+        [
+          id,
+          requestId,
+          learnerId,
+          tutorProfileId,
+          subjectId,
+          startAt,
+          endAt,
+          timeZone,
+          status,
+          createdAt,
+          updatedAt,
+        ]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        requestId:
+          $ref: "#/components/schemas/ObjectId"
+        learnerId:
+          $ref: "#/components/schemas/ObjectId"
+        tutorProfileId:
+          $ref: "#/components/schemas/ObjectId"
+        subjectId:
+          $ref: "#/components/schemas/ObjectId"
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        timeZone:
+          type: string
+        status:
+          type: string
+          enum:
+            [
+              UPCOMING,
+              CANCELLED,
+              HELD,
+              NO_SHOW_LEARNER,
+              NO_SHOW_TUTOR,
+              DISPUTED,
+              RESOLVED_NO_FAULT,
+            ]
+        completedAt:
+          type: string
+          format: date-time
+        cancelledBy:
+          $ref: "#/components/schemas/ObjectId"
+        cancelledAt:
+          type: string
+          format: date-time
+        cancellationReason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    SessionPage:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Session"
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+    CancelSessionRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    CompleteSessionRequest:
+      type: object
+      additionalProperties: false
+      required: [outcome]
+      properties:
+        outcome:
+          type: string
+          enum: [HELD, NO_SHOW_LEARNER]
+    OpenDisputeRequest:
+      type: object
+      additionalProperties: false
+      required: [type, reason]
+      properties:
+        type:
+          type: string
+          enum: [NO_SHOW_TUTOR, CONTEST_HELD, CONTEST_NO_SHOW_LEARNER]
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    ResolveDisputeRequest:
+      type: object
+      additionalProperties: false
+      required: [outcome, rationale]
+      properties:
+        outcome:
+          type: string
+          enum: [HELD, NO_SHOW_LEARNER, NO_SHOW_TUTOR, RESOLVED_NO_FAULT]
+        rationale:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    DisputeResolution:
+      type: object
+      required: [outcome, rationale, resolvedBy, resolvedAt]
+      properties:
+        outcome:
+          type: string
+          enum: [HELD, NO_SHOW_LEARNER, NO_SHOW_TUTOR, RESOLVED_NO_FAULT]
+        rationale:
+          type: string
+        resolvedBy:
+          $ref: "#/components/schemas/ObjectId"
+        resolvedAt:
+          type: string
+          format: date-time
+    Dispute:
+      type: object
+      required:
+        [
+          id,
+          sessionId,
+          openedBy,
+          type,
+          reason,
+          status,
+          priorSessionStatus,
+          createdAt,
+          updatedAt,
+        ]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        sessionId:
+          $ref: "#/components/schemas/ObjectId"
+        openedBy:
+          $ref: "#/components/schemas/ObjectId"
+        type:
+          type: string
+          enum: [NO_SHOW_TUTOR, CONTEST_HELD, CONTEST_NO_SHOW_LEARNER]
+        reason:
+          type: string
+        status:
+          type: string
+          enum: [OPEN, RESOLVED]
+        priorSessionStatus:
+          type: string
+          enum:
+            [
+              UPCOMING,
+              CANCELLED,
+              HELD,
+              NO_SHOW_LEARNER,
+              NO_SHOW_TUTOR,
+              DISPUTED,
+              RESOLVED_NO_FAULT,
+            ]
+        priorCompletedAt:
+          type: string
+          format: date-time
+        resolution:
+          $ref: "#/components/schemas/DisputeResolution"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    DisputePage:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Dispute"
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+    AdminDisputeDetail:
+      allOf:
+        - $ref: "#/components/schemas/Dispute"
+        - type: object
+          required: [session, context]
+          properties:
+            session:
+              $ref: "#/components/schemas/Session"
+            context:
+              type: object
+              required: [learner, tutor, subject]
+              properties:
+                learner:
+                  type: object
+                  nullable: true
+                  properties:
+                    id:
+                      $ref: "#/components/schemas/ObjectId"
+                    fullName:
+                      type: string
+                      nullable: true
+                    email:
+                      type: string
+                tutor:
+                  type: object
+                  nullable: true
+                  properties:
+                    profileId:
+                      $ref: "#/components/schemas/ObjectId"
+                    displayName:
+                      type: string
+                    userId:
+                      $ref: "#/components/schemas/ObjectId"
+                    fullName:
+                      type: string
+                      nullable: true
+                    email:
+                      type: string
+                subject:
+                  type: object
+                  nullable: true
+                  properties:
+                    id:
+                      $ref: "#/components/schemas/ObjectId"
+                    name:
+                      type: string
+                    code:
+                      type: string
+    SuspendTutorProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Trimmed moderation rationale; required to suspend.
+    AdminTutorModerationEvent:
+      type: object
+      additionalProperties: false
+      required: [action, administratorId, occurredAt]
+      properties:
+        action:
+          type: string
+          enum: [SUSPENDED, RESTORED]
+        administratorId:
+          $ref: "#/components/schemas/ObjectId"
+        reason:
+          type: string
+          maxLength: 2000
+        occurredAt:
+          type: string
+          format: date-time
+    AdminTutorModerationResponse:
+      type: object
+      additionalProperties: false
+      required: [id, status, moderationHistory]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        status:
+          type: string
+          enum: [ACTIVE, SUSPENDED]
+        moderationHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminTutorModerationEvent"
+    HideReviewRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Trimmed reason for hiding the review.
+    AdminReviewModerationEvent:
+      type: object
+      additionalProperties: false
+      required: [action, administratorId, occurredAt]
+      properties:
+        action:
+          type: string
+          enum: [HIDDEN, RESTORED]
+        administratorId:
+          $ref: "#/components/schemas/ObjectId"
+        reason:
+          type: string
+          maxLength: 2000
+        occurredAt:
+          type: string
+          format: date-time
+    AdminReviewModerationResponse:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          rating,
+          isHidden,
+          moderationReason,
+          moderatedBy,
+          moderatedAt,
+          moderationHistory,
+        ]
+      properties:
+        id:
+          $ref: "#/components/schemas/ObjectId"
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        isHidden:
+          type: boolean
+        moderationReason:
+          oneOf:
+            - type: string
+              maxLength: 2000
+            - type: "null"
+        moderatedBy:
+          oneOf:
+            - $ref: "#/components/schemas/ObjectId"
+            - type: "null"
+        moderatedAt:
+          oneOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        moderationHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminReviewModerationEvent"
+  responses:
+    MalformedRequest:
+      description: Malformed JSON or another malformed request body.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: MALFORMED_REQUEST
+              message: The request body contains invalid JSON.
+              status: 400
+              details: []
+    Unauthenticated:
+      description: Missing/invalid Bearer token or invalid refresh credentials.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: UNAUTHENTICATED
+              message: Authentication is required.
+              status: 401
+              details: []
+    Forbidden:
+      description: Authenticated account does not have permission for this operation.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: FORBIDDEN
+              message: Only USER accounts can manage tutor profiles.
+              status: 403
+              details: []
+    NotFound:
+      description: Resource is missing, unavailable, or outside the caller's scope.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: NOT_FOUND
+              message: The requested resource was not found.
+              status: 404
+              details: []
+    Conflict:
+      description: Resource state or recurring availability conflicts with this operation.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: CONFLICT
+              message: Recurring availability overlaps an existing window.
+              status: 409
+              details: []
+    ValidationError:
+      description: Request body, path, or query parameter failed validation.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Request validation failed.
+              status: 422
+              details:
+                - path: endTime
+                  message: endTime must be later than startTime on the same weekday.
+    PayloadTooLarge:
+      description: Request body exceeds the 1 MiB JSON limit.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: PAYLOAD_TOO_LARGE
+              message: The request body exceeds the allowed size.
+              status: 413
+              details: []
+    RateLimited:
+      description: Request rate limit exceeded.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: RATE_LIMITED
+              message: Too many authentication attempts. Try again later.
+              status: 429
+              details: []

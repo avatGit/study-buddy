@@ -12,8 +12,9 @@ This file records decisions confirmed by the team for StudyBuddy V1. Proposals t
 ## Universities and visibility
 
 - University affiliation is optional and self-declared in V1. No proof is requested, and the application must not claim that affiliation is verified.
-- University-scoped records are shown within the applicable university scope; records without a university are global, according to the API contract.
-- Tutor search returns ACTIVE tutor profiles and excludes the current user's own profile.
+- Tutor profile subjects remain validated against the tutor's university/global catalogue scope.
+- Tutor search shows every ACTIVE published tutor across universities, including the current user's own profile and marks that card for profile-management navigation. Tutors can also act as learners and request sessions from other active tutors.
+- DRAFT and SUSPENDED tutor profiles remain private and cannot receive new session requests.
 
 ## Tutor profiles and availability
 
@@ -21,6 +22,7 @@ This file records decisions confirmed by the team for StudyBuddy V1. Proposals t
 - A profile may be explicitly published as `ACTIVE` only after a non-empty biography, at least one subject, and at least one availability entry are present.
 - An administrator may set a profile to `SUSPENDED`. Suspended profiles are hidden from new search and cannot receive new requests; existing records and sessions remain available to their participants.
 - Tutors manage recurring weekly availability and date-specific exceptions. Exceptions override recurring availability for the affected period.
+- Tutor profiles store an optional `studyLevel` selected from `LICENCE`, `MASTER`, or `DOCTORAT`. This value is profile data, not proof of academic credentials, and is not required for publication in V1. A missing value on an existing profile is represented as `null` until the owner selects and saves one.
 
 ## Requests and sessions
 
@@ -40,7 +42,8 @@ This file records decisions confirmed by the team for StudyBuddy V1. Proposals t
 - Only the learner attached to a `HELD` session may submit one standard review for that session. No standard review is allowed while a dispute is open or for another session status.
 - Review ratings are integers from 1 to 5. Server-maintained tutor rating aggregates are not client-writable. Hidden/moderated reviews are excluded from public display and aggregates.
 - V1's selected advanced feature is in-app notifications. Notifications follow successful domain actions and do not replace the canonical request or session status.
-- Real-time chat, push notifications, email/SMS delivery and payment processing are outside V1 scope.
+- Android FCM push is supplemental to the in-app inbox, which remains the source of truth. It is best-effort, sends only minimal notification/resource references, and does not change domain state.
+- Web/iOS push, real-time chat, email/SMS delivery and payment processing are outside this Android push implementation.
 
 ## Technical decisions
 
@@ -49,7 +52,6 @@ This file records decisions confirmed by the team for StudyBuddy V1. Proposals t
 - Use MongoDB transactions for multi-document state changes that require atomic consistency. Local and CI MongoDB must support transactions.
 - Enforce object ownership, role checks, university scope and state transitions on the server. Client-side hiding of actions is only a UX measure.
 
-## Items requiring explicit confirmation
+## Scope boundary
 
-- Backend API architecture notes identify GET/PATCH/DELETE routes for a user's own profile and availability as contract completions that may be needed by Flutter. Confirm the exact route list in the API contract before implementation.
-- Confirm whether an administrator interface is part of the Flutter V1 client. Admin API endpoints are planned; the mobile admin UI is not assumed by this decision log.
+- The administrator Flutter dashboard is not part of the student app. The admin dispute, tutor moderation, and review moderation APIs are available to ADMIN accounts.
